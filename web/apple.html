@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>國道車流預測</title>
+  <link rel="stylesheet" href="/static/lr/apple.css">
+  <script type="module" src="/static/lr/apple.js"></script>
+</head>
+<body>
+  <nav class="localnav">
+    <span class="localnav-title">國道車流預測</span>
+    <a class="pill small" href="/tool">幫我挑時間</a>
+  </nav>
+
+  <main>
+    <!-- 1 hero -->
+    <section class="hero dark" id="hero">
+      <div class="sticky">
+        <h1 class="hero-title">國道車流預測</h1>
+        <p class="hero-sub">幾點出發最不塞，先算好再上路。</p>
+      </div>
+    </section>
+
+    <!-- 2 map, scrubbed 03:00 -> 14:45 then zooms to the jam -->
+    <section class="scrub dark" id="map" data-track>
+      <div class="sticky">
+        <canvas class="fill" id="map-canvas" aria-hidden="true"></canvas>
+        <p class="clock num" id="clock">03:00</p>
+        <p class="cap" style="--a:2%;--b:20%">凌晨三點。<b>整條國道，一路綠。</b></p>
+        <p class="cap" style="--a:46%;--b:62%">中午一過，<b>黃的、紅的，一段一段冒出來。</b></p>
+        <p class="cap" style="--a:64%;--b:96%">下午兩點四十五分，<b>麻豆到安定，塞住了。</b></p>
+      </div>
+    </section>
+
+    <!-- 3 big number -->
+    <section class="stat light" id="stat">
+      <p class="eyebrow">那一段的平均車速</p>
+      <p class="mega num"><span class="count" id="kmh"></span><span class="unit">km/h</span></p>
+      <p class="lede reveal">騎腳踏車都比你快。</p>
+    </section>
+
+    <!-- 4 horizontal gallery: same road, different departure times -->
+    <section class="gallery gray" id="gallery">
+      <h2 class="headline reveal">同一條路，<br>看你幾點出發。</h2>
+      <p class="lede muted reveal">台北到台南，2 月 14 日，模型預測的車程。</p>
+      <div class="cards" id="cards" tabindex="0" aria-label="各出發時刻的預測車程"></div>
+    </section>
+
+    <!-- 5 LSTM, drawn by scroll -->
+    <section class="scrub dark" id="lstm" data-track>
+      <div class="sticky">
+        <canvas class="fill" id="lstm-canvas" aria-hidden="true"></canvas>
+        <p class="cap top" style="--a:0%;--b:100%">看前 6 小時，<b>報一整天。</b></p>
+        <p class="cap" style="--a:78%;--b:100%">白點是那天實際的車程。</p>
+      </div>
+    </section>
+
+    <!-- 6 answer -->
+    <section class="answer light" id="answer">
+      <p class="eyebrow">2 月 14 日，台北到台南</p>
+      <p class="giga num" id="depart"></p>
+      <p class="lede reveal">比中午出發，少塞 <span class="count" id="saved"></span> 分鐘。</p>
+      <p class="actions reveal">
+        <a class="pill" href="/tool">幫我挑時間</a>
+        <a class="link" href="/static/analysis.html">看它怎麼算 ›</a>
+      </p>
+    </section>
+  </main>
+</body>
+</html>

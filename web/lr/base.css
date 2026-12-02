@@ -1,0 +1,14 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a1520; --text: #f5f2ea; --accent: #7cc4ff; --wipe: #10202e; --wipe2: #142838;
+  --font: "Noto Sans TC", "Noto Sans TC Variable", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --num: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+}
+:root[data-theme="day"] { color-scheme: light; --accent: #1d6fb8; --wipe: #c9d6de; --wipe2: #bccbd5; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body.lr { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-weight: 300; }
+body.lr { min-block-size: 100dvh; overflow-x: clip; }
+#stage { position: fixed; inset: 0; inline-size: 100vw; block-size: 100dvh; display: block; }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+:where(a, button, input, select):focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

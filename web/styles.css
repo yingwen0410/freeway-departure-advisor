@@ -1,0 +1,161 @@
+/* Corridor Instrument — shared styles. Sizes in rem so OS/browser text scaling works (no root font-size). */
+:root {
+  color-scheme: light dark;
+  --paper: #f4f1ea;
+  --land: #ebe6da;
+  --ink: #1e1d1a;
+  --ink-2: #57544c;
+  --ink-3: #6e6a61;
+  --hair: #d6d0c3;
+  --hair-strong: #8c877c;
+  --smooth: #6f8f69;
+  --busy: #b98a2e;
+  --jam: #b5482a;
+  --focus: #1e1d1a;
+  --font-tc: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --font-num: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font-big: "Jura", "Geist Mono", ui-monospace, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151412;
+    --land: #211f1b;
+    --ink: #eeeae1;
+    --ink-2: #bdb8ad;
+    --ink-3: #a29d92;
+    --hair: #38352f;
+    --hair-strong: #77736a;
+    --smooth: #8fb088;
+    --busy: #d6a74b;
+    --jam: #e0714f;
+    --focus: #eeeae1;
+  }
+}
+
+@media (forced-colors: active) {
+  :root { --hair: CanvasText; --hair-strong: CanvasText; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-tc);
+  font-weight: 300;
+  line-height: 1.6;
+  font-size-adjust: from-font;
+}
+
+@supports not (font-size-adjust: from-font) {
+  .num { font-size: 0.94em; }
+}
+
+.num { font-family: var(--font-num); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+a { color: inherit; }
+
+:where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -3rem; }
+.skip:focus { inset-block-start: 1rem; background: var(--paper); padding: 0.25rem 0.5rem; }
+
+/* ---------- header */
+.masthead {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.75rem 2rem;
+  padding: 1.75rem clamp(1rem, 4vw, 5rem) 1.25rem;
+  border-block-end: 1px solid var(--hair);
+}
+.wordmark { font-weight: 400; font-size: 1.05rem; margin: 0; }
+.wordmark small { font-family: var(--font-num); font-size: 0.7rem; color: var(--ink-3); margin-inline-start: 0.75rem; letter-spacing: 0.04em; }
+.site-nav ul { display: flex; gap: 2rem; list-style: none; margin: 0; padding: 0; }
+.site-nav a {
+  display: inline-block; min-block-size: 1.5rem; text-decoration: none; color: var(--ink-3);
+  padding-block-end: 0.2rem; border-block-end: 1px solid transparent;
+}
+.site-nav a[aria-current="page"] { color: var(--ink); font-weight: 400; border-block-end-color: var(--ink); }
+
+main { padding: 0 clamp(1rem, 4vw, 5rem) 3rem; }
+
+.fine { font-size: 0.75rem; color: var(--ink-3); }
+.rule { border: 0; border-block-start: 1px solid var(--hair); margin: 1.75rem 0; }
+.section-title { font-size: 1rem; font-weight: 400; margin: 0 0 0.75rem; }
+
+/* ---------- controls */
+button, .button {
+  font: inherit; font-weight: 400; color: var(--ink); background: transparent;
+  border: 1px solid var(--hair-strong); border-radius: 0.25rem;
+  min-block-size: 2.5rem; padding: 0.4rem 1rem; cursor: pointer;
+}
+button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:disabled { opacity: 0.55; cursor: progress; }
+
+input[type="datetime-local"], select {
+  font: inherit; font-family: var(--font-num); font-size: 0.9rem; color: var(--ink); background: transparent;
+  border: 0; border-block-end: 1px solid var(--hair-strong); border-radius: 0;
+  padding: 0.35rem 0; min-block-size: 2.25rem; inline-size: 100%;
+}
+select { font-family: var(--font-tc); }
+input[type="checkbox"] { accent-color: var(--ink); inline-size: 1.1rem; block-size: 1.1rem; }
+
+/* native range slider styled per Modern Web Guidance */
+input[type="range"] {
+  --slider-track-size: 0.2rem;
+  --slider-thumb-size: 1.1rem;
+  --slider-track-color: var(--hair-strong);
+  --slider-fill-color: var(--ink);
+  --attr-min: 0; --attr-max: 100; --control-value: 0;
+  --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+  appearance: none; inline-size: 100%; block-size: 2.5rem; margin: 0; padding: 0; border: 0;
+  background: transparent; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size); border-radius: 999px;
+  background: linear-gradient(to right, var(--slider-fill-color) var(--slider-progress), var(--slider-track-color) var(--slider-progress));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); border-radius: 50%;
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  background: var(--paper); border: 2px solid var(--ink);
+}
+input[type="range"]::-moz-range-track { block-size: var(--slider-track-size); border-radius: 999px; background: var(--slider-track-color); }
+input[type="range"]::-moz-range-progress { block-size: var(--slider-track-size); border-radius: 999px; background: var(--slider-fill-color); }
+input[type="range"]::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); border-radius: 50%;
+  background: var(--paper); border: 2px solid var(--ink);
+}
+
+/* ---------- state swatches (never colour alone: always paired with text) */
+.swatch { display: inline-block; inline-size: 1.4em; block-size: 0.5em; vertical-align: 0.12em; margin-inline-end: 0.45em; }
+.s-smooth { background: var(--smooth); }
+.s-busy { background: var(--busy); }
+.s-jam { background: var(--jam); }
+
+figure { margin: 0; }
+figcaption { font-size: 0.8rem; color: var(--ink-2); }
+details.data { margin-block-start: 0.5rem; font-size: 0.8rem; }
+details.data summary { cursor: pointer; color: var(--ink-3); min-block-size: 1.5rem; }
+details.data table { border-collapse: collapse; margin-block-start: 0.5rem; }
+details.data th, details.data td { text-align: start; padding: 0.15rem 1rem 0.15rem 0; border-block-end: 1px solid var(--hair); font-weight: 300; }
+
+svg text { fill: currentColor; }
+
+.site-foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem;
+  padding: 1rem clamp(1rem, 4vw, 5rem) 2rem; border-block-start: 1px solid var(--hair);
+}

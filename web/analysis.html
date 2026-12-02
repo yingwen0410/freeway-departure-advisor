@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="text-scale" content="scale">
+  <title>分析報告・國道車流預測</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Jura:wght@300&family=Noto+Sans+TC:wght@300;400;500&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/analysis.css">
+  <script type="module" src="/static/analysis.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要內容</a>
+  <header class="masthead">
+    <p class="wordmark">國道車流預測</p>
+    <nav class="site-nav" aria-label="主要頁面">
+      <ul>
+        <li><a href="/">出發建議</a></li>
+        <li><a href="/analysis" aria-current="page">分析報告</a></li>
+        <li><a href="/#about">說明</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" class="report">
+    <header class="report-head">
+      <h1>分析報告</h1>
+      <p>模型準不準、何時會失敗、模糊推論怎麼決定、GA 調參有沒有用——兩門課程報告的驗證層面。</p>
+      <p class="fine" id="load-note" role="status"></p>
+    </header>
+
+    <div class="panels">
+      <section class="panel" aria-labelledby="p1-t">
+        <p class="panel-idx num">01</p><p class="course">神經網路</p>
+        <h2 id="p1-t">預測誤差</h2>
+        <p class="sub">測試集平均絕對誤差（分鐘），依「預測多遠以後」分組。LSTM 與三種基準比較。</p>
+        <figure><svg id="c-mae" role="img" aria-labelledby="p1-t p1-c"></svg>
+          <figcaption id="p1-c" class="cap"></figcaption>
+          <details class="data"><summary>資料表</summary><table id="t-mae"></table></details></figure>
+      </section>
+
+      <section class="panel" aria-labelledby="p2-t">
+        <p class="panel-idx num">02</p><p class="course">神經網路</p>
+        <h2 id="p2-t">不確定範圍可信嗎</h2>
+        <p class="sub">實際車程落在 LSTM 給的 P10–P90 範圍內的比例；理想值 0.80。</p>
+        <figure><svg id="c-cov" role="img" aria-labelledby="p2-t p2-c"></svg>
+          <figcaption id="p2-c" class="cap"></figcaption>
+          <details class="data"><summary>資料表</summary><table id="t-cov"></table></details></figure>
+      </section>
+
+      <section class="panel" aria-labelledby="p3-t">
+        <p class="panel-idx num">03</p><p class="course">神經網路</p>
+        <h2 id="p3-t">預測 vs 實際，與失敗案例</h2>
+        <p class="sub">2026 春節前後，台北→台南：每天前一晚 20:00 做的預測與實際車程。</p>
+        <figure><svg id="c-series" role="img" aria-labelledby="p3-t p3-c"></svg>
+          <figcaption id="p3-c" class="cap"></figcaption></figure>
+        <h3 class="minor">誤差最大的時段</h3>
+        <table class="worst" id="t-worst"></table>
+      </section>
+
+      <section class="panel" aria-labelledby="p4-t">
+        <p class="panel-idx num">04</p><p class="course">智慧型計算</p>
+        <h2 id="p4-t">歸屬函數</h2>
+        <p class="sub">四個輸入與輸出「推薦度」的模糊集合。<span id="ga-note"></span></p>
+        <div class="mf-grid" id="mf-grid"></div>
+      </section>
+
+      <section class="panel wide" aria-labelledby="p5-t">
+        <p class="panel-idx num">05</p><p class="course">智慧型計算</p>
+        <h2 id="p5-t">模糊推論試算</h2>
+        <p class="sub">拖動四個輸入，看哪些規則被觸發（前件取 min），各規則截取後取 max 聚合，再以重心法得到推薦度。</p>
+        <form class="calc" id="calc">
+          <div class="calc-in">
+            <label for="f-ratio">預測車程比 <output class="num" id="o-ratio" for="f-ratio"></output></label>
+            <input type="range" id="f-ratio" min="0.9" max="2.2" step="0.01" value="1.10">
+            <label for="f-unc">不確定度 <output class="num" id="o-unc" for="f-unc"></output></label>
+            <input type="range" id="f-unc" min="0" max="0.8" step="0.01" value="0.08">
+            <label for="f-slack">抵達餘裕（分鐘） <output class="num" id="o-slack" for="f-slack"></output></label>
+            <input type="range" id="f-slack" min="-30" max="300" step="5" value="150">
+            <label for="f-inconv">時段不便 <output class="num" id="o-inconv" for="f-inconv"></output></label>
+            <input type="range" id="f-inconv" min="0" max="1" step="0.05" value="0">
+            <label class="calc-ga" hidden id="ga-wrap"><input type="checkbox" id="f-ga"> 使用 GA 調整後的參數</label>
+          </div>
+          <div class="calc-out">
+            <p class="calc-score"><span class="fine">推薦度</span> <output class="num" id="o-score" aria-live="polite"></output></p>
+            <svg id="c-agg" role="img" aria-label="聚合後的輸出模糊集合與重心"></svg>
+            <ol class="fired" id="fired"></ol>
+          </div>
+        </form>
+        <details class="data"><summary>完整規則表（15 條）</summary><table id="t-rules"></table></details>
+      </section>
+
+      <section class="panel" aria-labelledby="p6-t">
+        <p class="panel-idx num">06</p><p class="course">智慧型計算</p>
+        <h2 id="p6-t">GA 調參與連假回測</h2>
+        <p class="sub">GA 在 2025 連假情境上調歸屬函數；在 2026 連假比較各出發策略的實際車程。</p>
+        <figure><svg id="c-ga" role="img" aria-labelledby="p6-t p6-c"></svg>
+          <figcaption id="p6-c" class="cap"></figcaption>
+          <details class="data"><summary>資料表</summary><table id="t-bt"></table></details></figure>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-foot fine">
+    <span>所有數值由專案程式從真實資料產生（reports/、models/）；尚未產生的部分會標示。</span>
+    <span>國立臺灣科技大學 課程專題</span>
+  </footer>
+</body>
+</html>

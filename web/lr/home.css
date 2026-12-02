@@ -1,0 +1,82 @@
+/* Homepage scene 1: one bold title and one line, nothing else on the left. */
+.hero {
+  position: fixed; inset-block: 0; inset-inline-start: 0; inline-size: 46vw;
+  display: grid; align-content: center; padding-inline-start: 7vw; pointer-events: none;
+}
+.hero h1 {
+  margin: 0; font-weight: 500; font-size: clamp(3rem, 6.2vw, 7.5rem); line-height: 1.25; letter-spacing: 0.04em;
+}
+.hero p { margin: 0.6em 0 0; font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 3rem); letter-spacing: 0.04em; }
+
+#labels { position: fixed; inset: 0; pointer-events: none; }
+.city, .shield { position: absolute; inset: 0 auto auto 0; will-change: transform; }
+.city { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 1.05rem;
+  color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 6px var(--bg); }
+.city::after { content: ""; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--text);
+  box-shadow: 0 0 0 2px var(--bg); order: 2; }
+.city span { order: 1; }
+.shield { display: grid; place-items: center; min-inline-size: 1.9rem; block-size: 1.9rem; padding-inline: 0.3rem;
+  border-radius: 999px; background: #f5f2ea; color: #13202b; border: 2px solid #13202b;
+  font-family: var(--num); font-weight: 800; font-size: 1rem; }
+:root[data-theme="day"] .shield { background: #13202b; color: #f5f2ea; border-color: #f5f2ea; }
+
+/* scene lines (one per scene, same weight as the title) */
+.scene-line { position: fixed; inset-block-end: 12vh; inset-inline-start: 7vw; margin: 0; pointer-events: none;
+  font-weight: 500; font-size: clamp(2rem, 3.6vw, 4.2rem); letter-spacing: 0.04em; opacity: 0;
+  text-shadow: 0 0 8px var(--bg); }
+
+/* loader: title + one thin accent bar */
+#loader { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; gap: 2.2rem;
+  background: var(--bg); text-align: center; }
+#loader p { margin: 0; font-weight: 500; font-size: clamp(2rem, 3.4vw, 3.8rem); letter-spacing: 0.06em; }
+#loader .bar { inline-size: min(28rem, 60vw); block-size: 3px; margin-inline: auto; background: color-mix(in oklab, var(--text) 14%, transparent); }
+#loader .bar i { display: block; block-size: 100%; inline-size: 100%; background: var(--accent);
+  transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform 0.35s ease-out; }
+
+/* slanted wipe */
+.wipe { position: fixed; inset: 0; z-index: 40; pointer-events: none; visibility: hidden; overflow: hidden; }
+.wipe i { position: absolute; inset-block: -10%; inset-inline-start: calc((var(--i) - 0.5) * 100% / 6 - 4%);
+  inline-size: calc(100% / 6 + 9%); transform: scaleX(0); }
+.wipe i::before { content: ""; position: absolute; inset: 0; transform: skewX(-14deg);
+  background: var(--wipe); box-shadow: inset -3px 0 0 var(--accent); }
+.wipe i:nth-child(even)::before { background: var(--wipe2); }
+.wipe.fade i { transform: none !important; inset-inline-start: 0; inline-size: 100%; }
+.wipe.fade i::before { transform: none; box-shadow: none; background: var(--wipe); }
+
+.hero h1 .ch { display: inline-block; will-change: transform, opacity; }
+.hero { transition: opacity 0.45s ease; }
+
+/* scene 3: one big clock */
+.clock { position: fixed; inset-block-end: calc(12vh + 5.5rem); inset-inline-start: 7vw; margin: 0; pointer-events: none;
+  font-weight: 500; font-size: clamp(4rem, 9vw, 10rem); letter-spacing: 0.02em; opacity: 0; text-shadow: 0 0 12px var(--bg); }
+
+/* scene 4: flat canvas above the 3D stage */
+#flat { position: fixed; inset: 0; inline-size: 100vw; block-size: 100dvh; display: block; }
+#flat[hidden] { display: none; }
+
+/* scene 5: the answer on the left, the route on the right */
+.answer { position: fixed; inset-block: 0; inset-inline-start: 0; inline-size: 46vw; display: grid; align-content: center;
+  padding-inline-start: 7vw; pointer-events: none; }
+.answer .try { pointer-events: auto; }
+.answer p { margin: 0; }
+.answer-time { font-weight: 500; font-size: clamp(5rem, 11vw, 12rem); line-height: 1; transform-origin: 0 70%; }
+.answer-line { margin-block-start: 0.8em !important; font-weight: 500; font-size: clamp(1.3rem, 2vw, 2.2rem); }
+.try { justify-self: start; margin-block-start: 2.4rem; padding: 0.7em 1.8em; border-radius: 999px; background: var(--accent);
+  color: var(--bg); font-weight: 700; font-size: clamp(1.1rem, 1.5vw, 1.6rem); text-decoration: none; }
+.try:hover { background: color-mix(in oklab, var(--accent) 85%, white); }
+
+.car { position: absolute; inset: 0 auto auto 0; inline-size: 24px; block-size: 24px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg);
+  background: var(--text); border: 4px solid var(--accent); opacity: 0; }
+
+/* scene 2: one big number */
+.stat { position: fixed; inset-block-end: calc(12vh + 5.5rem); inset-inline-start: 7vw; display: flex; align-items: baseline; gap: 0.6rem;
+  pointer-events: none; opacity: 0; text-shadow: 0 0 10px var(--bg); }
+.stat .num { font-weight: 500; font-size: clamp(5rem, 10vw, 11rem); line-height: 1; color: var(--jam); }
+.stat .unit { font-weight: 500; font-size: clamp(1.4rem, 2.2vw, 2.4rem); }
+
+/* the scroll track only provides scroll length; everything visible is fixed */
+#track { position: relative; z-index: -1; pointer-events: none; }
+
+/* presentation: no scrollbar (keyboard and wheel still scroll) */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="text-scale" content="scale">
+  <title>出發建議・國道車流預測</title>
+  <meta name="description" content="預測國道各出發時刻的車程，推薦最佳出發時間並說明理由。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Jura:wght@300&family=Noto+Sans+TC:wght@300;400;500&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/plan.css">
+  <script type="module" src="/static/plan.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要內容</a>
+  <header class="masthead">
+    <p class="wordmark">國道車流預測</p>
+    <nav class="site-nav" aria-label="主要頁面">
+      <ul>
+        <li><a href="/" aria-current="page">出發建議</a></li>
+        <li><a href="/analysis">分析報告</a></li>
+        <li><a href="#about">說明</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" class="layout">
+    <div class="columns">
+      <section class="reasoning" aria-labelledby="trip-title">
+        <h1 id="trip-title" class="trip-title">
+          <span id="t-origin">台北</span><span class="arrow" aria-hidden="true"></span><span id="t-dest">台南</span>
+          <span class="sr-only">的出發建議</span>
+        </h1>
+
+        <form id="trip" class="trip-form">
+          <div class="field field-route">
+            <label for="route">路線</label>
+            <select id="route" name="route"></select>
+          </div>
+          <div class="field">
+            <label for="depart_from">最早出發</label>
+            <input type="datetime-local" id="depart_from" name="depart_from" step="300" required>
+          </div>
+          <div class="field">
+            <label for="depart_to">最晚出發</label>
+            <input type="datetime-local" id="depart_to" name="depart_to" step="300" required>
+          </div>
+          <div class="field">
+            <label for="latest">最晚抵達</label>
+            <input type="datetime-local" id="latest" name="latest" step="300" required>
+          </div>
+          <div class="field field-check">
+            <input type="checkbox" id="avoid_night" name="avoid_night" checked>
+            <label for="avoid_night">不想開夜車（23:00–05:00）</label>
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <button type="submit" class="primary" id="go">推薦出發時間</button>
+        </form>
+
+        <hr class="rule">
+
+        <div id="status" role="status" class="status" hidden></div>
+
+        <section class="decision" aria-labelledby="decision-label" id="decision" hidden>
+          <p id="decision-label" class="kicker">建議出發 <span id="d-date" class="kicker-sub"></span></p>
+          <p class="big-time num" id="d-time" aria-describedby="d-summary"></p>
+          <p class="lead" id="d-summary"></p>
+          <p class="savings" id="d-savings"></p>
+          <ul class="reasons" id="d-reasons"></ul>
+        </section>
+
+        <div id="empty" class="empty">
+          <p class="section-title">先填入你能出發的時段</p>
+          <p class="fine">系統會預測時段內每 5 分鐘出發的車程，再用模糊推論挑出前 3 個推薦時刻，並告訴你為什麼。</p>
+        </div>
+
+        <section aria-labelledby="ribbon-title" id="ribbon-sec" hidden>
+          <hr class="rule">
+          <figure>
+            <h2 id="ribbon-title" class="section-title">一天之中，幾點出發最好</h2>
+            <svg id="ribbon" class="ribbon" role="img" aria-labelledby="ribbon-title ribbon-cap"></svg>
+            <figcaption id="ribbon-cap">每格 5 分鐘，顏色代表預測車程：
+              <span class="swatch s-smooth"></span>順暢
+              <span class="swatch s-busy"></span>車多
+              <span class="swatch s-jam"></span>壅塞。框內是你能出發的時段，▲ 是建議時刻。</figcaption>
+            <details class="data"><summary>以表格檢視每小時預測</summary><table id="ribbon-table"></table></details>
+          </figure>
+        </section>
+
+        <section aria-labelledby="alt-title" id="alt-sec" hidden>
+          <hr class="rule">
+          <h2 id="alt-title" class="section-title">其他選擇</h2>
+          <ol class="alts" id="alts"></ol>
+          <div class="feedback" id="feedback">
+            <span class="fine">這個建議有幫助嗎？</span>
+            <button type="button" data-value="useful">有幫助</button>
+            <button type="button" data-value="not_useful">沒幫助</button>
+            <span id="fb-thanks" class="fine" role="status"></span>
+          </div>
+        </section>
+      </section>
+
+      <section class="territory" aria-labelledby="map-title">
+        <div class="map-head">
+          <h2 id="map-title" class="section-title">沿途路況</h2>
+          <p class="fine" id="data-time"></p>
+        </div>
+        <figure class="map-figure">
+          <svg id="map" class="map" role="img" aria-labelledby="map-title map-cap"></svg>
+          <figcaption id="map-cap">
+            <span id="map-desc">照選定時刻出發，開到各路段時的預測路況。</span>
+            <span class="legend"><span class="swatch s-smooth"></span>順暢 <span class="swatch s-busy"></span>車多 <span class="swatch s-jam"></span>壅塞</span>
+          </figcaption>
+          <details class="data"><summary>以表格檢視各路段</summary><table id="seg-table"></table></details>
+        </figure>
+        <div class="scrubber" id="scrubber" hidden>
+          <label for="when" class="fine">地圖出發時刻 <output id="when-out" class="num" for="when"></output></label>
+          <input type="range" id="when" min="0" max="0" step="1" value="0">
+          <div class="scrub-ticks num" id="scrub-ticks" aria-hidden="true"></div>
+        </div>
+        <p class="fine method-note">各路段顏色＝該路段歷史同時段的典型車程，依 LSTM 對整條路線的預測等比例校正。</p>
+      </section>
+    </div>
+
+    <section id="about" class="about" aria-labelledby="about-title">
+      <hr class="rule">
+      <h2 id="about-title" class="section-title">說明</h2>
+      <div class="about-grid">
+        <p><strong>預測</strong>：以高公局 ETC 門架資料（2023 起）訓練 LSTM，預測未來 24 小時每個出發時刻的全程車程與可能範圍（P10–P90）。超過 24 小時改用只看星期與連假的日曆模式。</p>
+        <p><strong>推薦</strong>：以 Mamdani 模糊推論綜合「塞不塞、預測穩不穩、能不能準時、時段方不方便」四件事，挑出前 3 個彼此相隔至少 30 分鐘的出發時刻。</p>
+        <p><strong>限制</strong>：無法預測事故與臨時封閉；連假或異常日的誤差較大，請把建議當參考並留意即時路況。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot fine">
+    <span>資料來源：交通部高速公路局 TDCS M04A、ETC 門架位置；地圖：Natural Earth</span>
+    <span>國立臺灣科技大學 課程專題</span>
+  </footer>
+</body>
+</html>

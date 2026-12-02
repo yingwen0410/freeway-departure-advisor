@@ -1,0 +1,47 @@
+.report { container: report / inline-size; padding-block-start: 2rem; }
+.report-head h1 { font-weight: 400; font-size: clamp(1.6rem, 1.2rem + 1vw, 2.2rem); margin: 0; }
+.report-head p { color: var(--ink-2); margin: 0.4rem 0 0; max-inline-size: 70ch; }
+
+.panels {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  margin-block-start: 2rem; border-block-start: 1px solid var(--hair);
+}
+.panel {
+  container: panel / inline-size; position: relative;
+  padding: 1.75rem 1.75rem 2rem 2.5rem; border-block-end: 1px solid var(--hair);
+}
+@container report (inline-size > 60rem) {
+  .panel { border-inline-end: 1px solid var(--hair); }
+  .panel.wide { grid-column: span 2; }
+}
+.panel-idx { position: absolute; inset-inline-start: 0; inset-block-start: 1.85rem; margin: 0; font-size: 0.75rem; color: var(--ink-3); }
+.course { position: absolute; inset-inline-end: 1.75rem; inset-block-start: 1.9rem; margin: 0; font-size: 0.75rem; color: var(--ink-3); }
+.panel h2 { font-size: 1.05rem; font-weight: 400; margin: 0; padding-inline-end: 5rem; }
+.panel .sub { font-size: 0.82rem; color: var(--ink-2); margin: 0.25rem 0 1rem; max-inline-size: 60ch; text-wrap: pretty; }
+.panel svg { inline-size: 100%; block-size: auto; display: block; color: var(--ink-2); }
+.cap { margin-block-start: 0.5rem; }
+.pending { font-size: 0.85rem; color: var(--ink-3); border: 1px dashed var(--hair-strong); padding: 1.25rem; margin: 0; }
+.minor { font-size: 0.85rem; font-weight: 400; margin: 1.25rem 0 0.4rem; }
+table.worst { border-collapse: collapse; font-size: 0.78rem; inline-size: 100%; }
+table.worst th, table.worst td { text-align: start; padding: 0.2rem 0.6rem 0.2rem 0; border-block-end: 1px solid var(--hair); font-weight: 300; }
+table.worst th { color: var(--ink-3); }
+
+.mf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem 1.5rem; }
+.mf-grid figcaption { font-size: 0.78rem; color: var(--ink); }
+
+.calc { display: grid; grid-template-columns: 1fr; gap: 1.5rem 3rem; }
+@container panel (inline-size > 44rem) { .calc { grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.3fr); } }
+.calc-in { display: grid; gap: 0.1rem; }
+.calc-in label { font-size: 0.82rem; color: var(--ink-2); display: flex; justify-content: space-between; margin-block-start: 0.4rem; }
+.calc-in output { color: var(--ink); }
+.calc-ga { justify-content: start !important; gap: 0.5rem; }
+.calc-score { margin: 0; display: flex; align-items: baseline; gap: 1rem; }
+.calc-score output { font-family: var(--font-big); font-size: clamp(2.5rem, 2rem + 2vw, 4rem); color: var(--ink); line-height: 1; }
+.fired { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.35rem; font-size: 0.8rem; }
+.fired li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 2.2rem 7rem 2.6rem; gap: 0.6rem; align-items: center; }
+.fired .code, .fired .w { color: var(--ink-3); }
+.fired .bar { block-size: 0.45rem; background: linear-gradient(var(--hair), var(--hair)) center / 100% 1px no-repeat; position: relative; }
+.fired .bar span { position: absolute; inset-block: 0; inset-inline-start: 0; }
+.c-高 { background: var(--smooth); }
+.c-中 { background: var(--busy); }
+.c-低 { background: var(--jam); }

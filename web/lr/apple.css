@@ -1,0 +1,129 @@
+/* Apple-style scroll story prototype (web/apple.html).
+   Text motion is native CSS scroll-driven animation; the two canvases are scrubbed from JS by section progress. */
+:root {
+  --black: #000; --white: #fff; --gray: #f5f5f7; --ink: #1d1d1f; --muted: #86868b; --blue: #0071e3; --link: #2997ff;
+  --font: "SF Pro TC", "SF Pro Display", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--black); color: var(--white); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow-x: clip; }
+.num { font-variant-numeric: tabular-nums; }
+section { position: relative; }
+.dark { background: var(--black); color: var(--white); }
+.light { background: var(--white); color: var(--ink); }
+.gray { background: var(--gray); color: var(--ink); }
+
+/* local nav */
+.localnav {
+  position: sticky; inset-block-start: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  block-size: 52px; padding-inline: max(22px, calc((100vw - 980px) / 2));
+  background: rgb(0 0 0 / .72); backdrop-filter: saturate(180%) blur(20px); border-block-end: 1px solid rgb(255 255 255 / .12);
+}
+.localnav-title { font-size: 21px; font-weight: 600; letter-spacing: .01em; }
+.pill { display: inline-block; padding: 12px 22px; border-radius: 980px; background: var(--blue); color: #fff; font-size: 17px; text-decoration: none; }
+.pill:hover { background: #0077ed; }
+.pill.small { padding: 5px 12px; font-size: 13px; }
+.link { color: var(--blue); font-size: 17px; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+
+/* shared type */
+.eyebrow { font-size: clamp(19px, 2vw, 24px); font-weight: 600; color: var(--muted); }
+.headline { font-size: clamp(40px, 6vw, 80px); font-weight: 600; line-height: 1.05; letter-spacing: -.01em; }
+.lede { font-size: clamp(21px, 2.4vw, 28px); font-weight: 600; line-height: 1.3; }
+.muted { color: var(--muted); }
+
+/* sticky stages */
+.sticky { position: sticky; inset-block-start: 0; block-size: 100vh; overflow: hidden; }
+.hero { block-size: 180vh; }
+.hero .sticky { display: grid; place-content: center; text-align: center; gap: 20px; }
+.hero-title { font-size: clamp(56px, 11vw, 160px); font-weight: 600; letter-spacing: -.015em; line-height: 1; }
+.hero-sub { font-size: clamp(21px, 2.6vw, 32px); font-weight: 600; color: var(--muted); }
+.scrub#map { block-size: 520vh; }
+.scrub#lstm { block-size: 360vh; }
+.fill { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.clock { position: absolute; inset-block-start: 84px; inset-inline-start: max(22px, calc((100vw - 980px) / 2)); font-size: clamp(56px, 8vw, 112px); font-weight: 600; letter-spacing: -.02em; }
+.cap {
+  position: absolute; inset-inline: 0; inset-block-end: 10vh; margin-inline: auto; max-inline-size: 24em; padding-inline: 22px;
+  text-align: center; font-size: clamp(24px, 3.2vw, 40px); font-weight: 600; line-height: 1.25; color: var(--muted); opacity: 0;
+}
+.cap b { color: var(--white); font-weight: 600; }
+.cap.top { inset-block: 96px auto; }
+
+.stat, .answer { min-block-size: 100vh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 12px; padding: 18vh 22px; }
+.mega { font-size: clamp(120px, 24vw, 340px); font-weight: 700; line-height: .9; letter-spacing: -.04em; color: #e30000; }
+.mega .unit { font-size: .22em; letter-spacing: 0; margin-inline-start: .15em; color: var(--ink); }
+.giga {
+  font-size: clamp(120px, 22vw, 320px); font-weight: 700; line-height: .95; letter-spacing: -.04em;
+  background: linear-gradient(100deg, #0071e3 0%, #42a1ff 35%, #1d1d1f 55%, #1d1d1f 100%) 100% 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.actions { display: flex; gap: 28px; align-items: center; justify-content: center; margin-block-start: 24px; }
+
+/* gallery */
+.gallery { padding-block: 16vh; }
+.gallery > .headline, .gallery > .lede { padding-inline: max(22px, calc((100vw - 980px) / 2)); }
+.gallery > .lede { margin-block: 16px 48px; }
+.cards {
+  display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding: 8px max(22px, calc((100vw - 980px) / 2)) 24px; scroll-padding-inline: max(22px, calc((100vw - 980px) / 2));
+}
+.card {
+  flex: 0 0 clamp(260px, 30vw, 340px); block-size: clamp(380px, 48vh, 480px); scroll-snap-align: start;
+  border-radius: 28px; background: var(--white); padding: 32px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.card .t { font-size: 64px; font-weight: 700; letter-spacing: -.03em; }
+.card .bar { block-size: 8px; border-radius: 4px; background: #e8e8ed; overflow: hidden; }
+.card .bar i { display: block; block-size: 100%; inline-size: calc(var(--f) * 100%); background: var(--ink); border-radius: inherit; }
+.card .d { font-size: 28px; font-weight: 600; }
+.card .note { font-size: 17px; color: var(--muted); }
+.card.best { background: var(--ink); color: var(--white); }
+.card.best .bar { background: #424245; }
+.card.best .bar i { background: var(--link); }
+.card.best .note { color: var(--link); }
+
+/* ---------- scroll-driven motion ---------- */
+@property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.count { --n: var(--to); counter-reset: n var(--n); }
+.count::after { content: counter(n); }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes intro { from { opacity: 0; translate: 0 40px; } }
+  .hero-title, .hero-sub { animation: intro 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+  .hero-sub { animation-delay: .25s; }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    /* hero: title shrinks and fades as the map takes over */
+    @keyframes hero-out { to { scale: .82; opacity: 0; } }
+    .hero { view-timeline: --hero block; }
+    .hero .sticky > * { animation: intro 1.2s cubic-bezier(.2, .7, .2, 1) both, hero-out linear both; animation-timeline: auto, --hero; animation-range: normal, contain 15% contain 100%; }
+    .hero-sub { animation-delay: .25s, 0s; }
+
+    /* captions on a pinned stage: fade up, hold, fade up and out, inside their own --a..--b slice */
+    .scrub { view-timeline: --stage block; }
+    @keyframes cap { 0% { opacity: 0; translate: 0 40px; } 18%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -40px; } }
+    .cap { animation: cap linear both; animation-timeline: --stage; animation-range: contain var(--a) contain var(--b); }
+    .cap.top { animation-name: cap-hold; }
+    @keyframes cap-hold { 0% { opacity: 0; translate: 0 40px; } 10%, 90% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+
+    /* reveal: dim and low -> bright and settled while entering */
+    @keyframes reveal { from { opacity: 0; translate: 0 48px; } }
+    .reveal, .eyebrow { animation: reveal linear both; animation-timeline: view(); animation-range: entry 10% cover 35%; }
+
+    /* counters run with the scroll */
+    @keyframes count { from { --n: var(--from); } to { --n: var(--to); } }
+    .count { animation: count linear both; animation-timeline: view(); animation-range: entry 50% cover 35%; }
+
+    /* big number scales into place */
+    @keyframes settle { from { scale: 1.35; opacity: 0; } 40% { opacity: 1; } }
+    .mega { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+
+    /* 18:45 fills with blue as it scrolls in */
+    @keyframes sweep { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+    .giga { animation: sweep linear both; animation-timeline: view(); animation-range: entry 30% cover 55%; }
+
+    /* gallery cards grow in from the right edge */
+    @keyframes card-in { from { scale: .88; opacity: .35; } }
+    .card { animation: card-in linear both; animation-timeline: view(inline); animation-range: entry 0% entry 100%; }
+  }
+}
