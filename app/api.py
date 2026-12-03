@@ -26,6 +26,7 @@ from fda.routes import ROUTES  # noqa: E402
 WEB = ROOT / "web"
 APP_ROUTES = ["TPE-TNN", "TNN-TPE", "TPE-HSZ", "HSZ-TPE"]
 STALE = pd.Timedelta(hours=2)
+NO_DEADLINE = pd.Timedelta(hours=12)   # longer than any route's worst trip: the deadline never binds
 FMT = "%Y-%m-%dT%H:%M"
 STATE_CUTS = (1.2, 1.6)          # segment time / free flow: < 1.2 smooth, < 1.6 busy, else jam
 
@@ -158,7 +159,7 @@ class PlanIn(BaseModel):
     route: str
     depart_from: str
     depart_to: str
-    latest: str
+    latest: str | None = None          # no deadline -> NO_DEADLINE after the window
     avoid_night: bool = True
 
 
@@ -168,7 +169,8 @@ class FeedbackIn(PlanIn):
 
 def _parse(q: PlanIn):
     try:
-        return pd.Timestamp(q.depart_from), pd.Timestamp(q.depart_to), pd.Timestamp(q.latest)
+        w0, w1 = pd.Timestamp(q.depart_from), pd.Timestamp(q.depart_to)
+        return w0, w1, pd.Timestamp(q.latest) if q.latest else w1 + NO_DEADLINE
     except ValueError as e:
         raise HTTPException(400, "時間格式不正確") from e
 

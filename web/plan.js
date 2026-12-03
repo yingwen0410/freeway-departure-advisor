@@ -24,7 +24,7 @@ async function init() {
   setDefaults();
   sel.addEventListener("change", () => { resetResults(); drawBaseMap(); setTitle(); setDefaults(); });
   $("trip").addEventListener("submit", onSubmit);
-  for (const id of ["depart_from", "depart_to", "latest"]) $(id).addEventListener("input", () => setError(""));
+  for (const id of ["day", "latest"]) $(id).addEventListener("input", () => setError(""));
   $("when").addEventListener("input", onScrub);
   for (const b of document.querySelectorAll("#feedback button")) b.addEventListener("click", onFeedback);
   setTitle();
@@ -41,20 +41,19 @@ function setTitle() {
 
 function setDefaults() {
   const now = parseT(meta.now);
-  const start = new Date(now);
-  if (now.getHours() >= 18 || now.getHours() < 5) {        // evening or night: plan tomorrow morning
-    if (now.getHours() >= 18) start.setDate(start.getDate() + 1);
-    start.setHours(7, 0, 0, 0);
-  } else {
-    start.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
-  }
-  const end = new Date(start.getTime() + 10 * 3600e3);
-  const hours = currentRoute().km / 80 + 2;
-  const step = 5 * 60e3;
-  const latest = new Date(Math.ceil((end.getTime() + hours * 3600e3) / step) * step);
-  $("depart_from").value = isoT(start);
-  $("depart_to").value = isoT(end);
-  $("latest").value = isoT(latest);
+  const day = new Date(now);
+  if (now.getHours() >= 21) day.setDate(day.getDate() + 1);     // late evening: plan tomorrow
+  $("day").value = isoT(day).slice(0, 10);
+  $("day").min = isoT(now).slice(0, 10);
+  $("latest").value = "";
+}
+
+// The whole chosen day is the departure window (from now if it is today); the model picks the hour.
+function tripWindow() {
+  const d = $("day").value;
+  const today = meta.now.slice(0, 10);
+  const from = d === today ? meta.now.slice(0, 16) : `${d}T00:00`;
+  return { depart_from: from, depart_to: `${d}T23:55`, latest: $("latest").value || null };
 }
 
 // ------------------------------------------------------------------ submit
@@ -79,10 +78,10 @@ function resetResults() {
 
 async function onSubmit(ev) {
   ev.preventDefault();
-  const f = $("depart_from").value, t = $("depart_to").value, l = $("latest").value;
-  if (!f || !t || !l) return setError("請填入三個時間。");
-  if (t <= f) return setError("最晚出發要晚於最早出發。");
-  if (l <= f) return setError("最晚抵達要晚於最早出發。");
+  if (!$("day").value) return setError("請選擇哪一天出發。");
+  const w = tripWindow();
+  if (w.depart_to <= w.depart_from) return setError("今天已經太晚了，請選明天以後。");
+  if (w.latest && w.latest <= w.depart_from) return setError("最晚抵達要晚於現在。");
   setError("");
   const go = $("go");
   go.disabled = true;
@@ -91,8 +90,7 @@ async function onSubmit(ev) {
     plan = await getJSON("/api/plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ route: $("route").value, depart_from: f, depart_to: t, latest: l,
-                             avoid_night: $("avoid_night").checked }),
+      body: JSON.stringify({ route: $("route").value, ...w, avoid_night: $("avoid_night").checked }),
     });
     render();
   } catch (e) {
@@ -427,8 +425,8 @@ async function onFeedback(ev) {
     await getJSON("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ route: $("route").value, depart_from: $("depart_from").value, depart_to: $("depart_to").value,
-                             latest: $("latest").value, avoid_night: $("avoid_night").checked, value: ev.currentTarget.dataset.value }),
+      body: JSON.stringify({ route: $("route").value, ...tripWindow(), avoid_night: $("avoid_night").checked,
+                             value: ev.currentTarget.dataset.value }),
     });
     $("fb-thanks").textContent = "謝謝回饋";
   } catch {

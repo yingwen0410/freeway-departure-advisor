@@ -40,21 +40,20 @@
             <select id="route" name="route"></select>
           </div>
           <div class="field">
-            <label for="depart_from">最早出發</label>
-            <input type="datetime-local" id="depart_from" name="depart_from" step="300" required>
-          </div>
-          <div class="field">
-            <label for="depart_to">最晚出發</label>
-            <input type="datetime-local" id="depart_to" name="depart_to" step="300" required>
-          </div>
-          <div class="field">
-            <label for="latest">最晚抵達</label>
-            <input type="datetime-local" id="latest" name="latest" step="300" required>
+            <label for="day">哪一天出發</label>
+            <input type="date" id="day" name="day" required>
           </div>
           <div class="field field-check">
             <input type="checkbox" id="avoid_night" name="avoid_night" checked>
             <label for="avoid_night">不想開夜車（23:00–05:00）</label>
           </div>
+          <details class="field-more">
+            <summary>有一定要抵達的時間嗎？</summary>
+            <div class="field">
+              <label for="latest">最晚抵達（不填＝不限）</label>
+              <input type="datetime-local" id="latest" name="latest" step="300">
+            </div>
+          </details>
           <p id="form-error" class="form-error" role="alert" hidden></p>
           <button type="submit" class="primary" id="go">推薦出發時間</button>
         </form>
@@ -72,8 +71,8 @@
         </section>
 
         <div id="empty" class="empty">
-          <p class="section-title">先填入你能出發的時段</p>
-          <p class="fine">系統會預測時段內每 5 分鐘出發的車程，再用模糊推論挑出前 3 個推薦時刻，並告訴你為什麼。</p>
+          <p class="section-title">選路線和日期，按「推薦出發時間」</p>
+          <p class="fine">系統會預測那天每 5 分鐘出發的車程，再用模糊推論挑出前 3 個推薦時刻，並告訴你為什麼。</p>
         </div>
 
         <section aria-labelledby="ribbon-title" id="ribbon-sec" hidden>
