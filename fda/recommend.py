@@ -10,7 +10,14 @@ from fda.model_rt import predict
 from fda.rules import build_engine, inconvenience
 
 FORECAST_LIMIT = pd.Timedelta(hours=24)
-PLAN_LIMIT = pd.Timedelta(days=7)
+WINDOW_LIMIT = pd.Timedelta(days=7)        # one request runs the model once per 24 h of window
+
+
+@lru_cache(maxsize=1)
+def plan_until() -> pd.Timestamp:
+    """Last departure we plan for: the end of the holiday calendar (data/calendar/<year>.csv)."""
+    from fda.calendar_tw import load_calendar
+    return load_calendar()["date"].max() + pd.Timedelta(days=1)
 
 
 @dataclass
@@ -75,8 +82,10 @@ def plan_trip(route_id: str, window: tuple, latest_arrival: pd.Timestamp, avoid_
               now: pd.Timestamp, tt_recent: pd.Series | None) -> Recommendation:
     if window[1] <= now:
         raise ValueError("出發時段已經過去")
-    if window[1] - now > PLAN_LIMIT:
-        raise ValueError("最多可規劃 7 天內的行程")
+    if window[1] > plan_until():
+        raise ValueError(f"目前只能規劃到 {plan_until() - pd.Timedelta(days=1):%Y-%m-%d} 的行程")
+    if window[1] - max(window[0], now) > WINDOW_LIMIT:
+        raise ValueError("出發時段最長 7 天，請縮短時段")
     model, meta = load_forecaster(route_id)
     H = meta["H"]
     tau = now.floor("5min")
