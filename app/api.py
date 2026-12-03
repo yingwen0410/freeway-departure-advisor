@@ -271,13 +271,22 @@ app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
 def _refresh_loop(every_s=900):
-    from fda.download import fetch_recent
+    from fda import download
     while True:
         try:
-            fetch_recent(2)
+            download.fetch_hours(taipei_now())      # Taipei time: Render's clock is UTC
         except Exception as e:
-            print("fetch_recent failed:", e, flush=True)
+            download.FETCH_STATUS["error"] = f"{type(e).__name__}: {e}"[:200]
+            print("fetch_hours failed:", e, flush=True)
         time.sleep(every_s)
+
+
+@app.get("/api/health")
+def api_health():
+    """Live-data and usage-log status, readable from outside (Render logs are hard to search)."""
+    from fda import download
+    return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") == "1",
+                fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted())
 
 
 if os.environ.get("FDA_FETCH") == "1":

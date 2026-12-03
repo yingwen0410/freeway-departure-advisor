@@ -131,3 +131,40 @@ def fetch_recent(days: int, out_dir: Path = M04A_DIR) -> pd.Timestamp:
             append_month(pd.concat(frames, ignore_index=True), out_dir)
     latest = load_m04a(today - timedelta(days=days), today, out_dir)
     return latest["time"].max() if not latest.empty else pd.NaT
+
+
+FETCH_STATUS: dict = {}
+_SEEN: set = set()
+
+
+def fetch_hours(now: pd.Timestamp, hours: int = 7, out_dir: Path = M04A_DIR, seen: set | None = None):
+    """Pull the 5-minute CSVs of the hours [now-hours, now] (now = Taipei local time; server clocks may be UTC).
+
+    Files already fetched (names in `seen`) are skipped, so a 15-minute refresh costs ~8 listings + ~3 files.
+    Progress goes to FETCH_STATUS for /api/health. Returns the newest stored time.
+    """
+    seen = _SEEN if seen is None else seen
+    frames, start = [], time.time()
+    for t in pd.date_range((now - pd.Timedelta(hours=hours)).floor("h"), now.floor("h"), freq="h"):
+        url = hourly_dir_url(t.date(), t.hour)
+        try:
+            html = _get(url, tries=1).text
+        except requests.RequestException as e:
+            FETCH_STATUS["error"] = f"{type(e).__name__}: {url}"
+            continue
+        for name in sorted(set(re.findall(r"TDCS_M04A_\d{8}_\d{6}\.csv", html)) - seen):
+            try:
+                text = _get(url + name, tries=2).text
+            except requests.RequestException as e:
+                FETCH_STATUS["error"] = f"{type(e).__name__}: {name}"
+                continue
+            frames.append(_keep(parse_m04a_csv(text), FREEWAY_PREFIXES))
+            seen.add(name)
+    if frames:
+        append_month(pd.concat(frames, ignore_index=True), out_dir)
+    latest = load_m04a((now - pd.Timedelta(hours=hours)).date(), now.date(), out_dir)
+    newest = latest["time"].max() if not latest.empty else pd.NaT
+    FETCH_STATUS.update(last_run=f"{now:%Y-%m-%d %H:%M}", seconds=round(time.time() - start, 1), files=len(seen),
+                        newest=None if pd.isna(newest) else f"{newest:%Y-%m-%d %H:%M}")
+    print(f"fetch_hours: {len(frames)} new files, newest {FETCH_STATUS['newest']}, {FETCH_STATUS['seconds']}s", flush=True)
+    return newest
