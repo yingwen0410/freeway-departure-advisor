@@ -6,11 +6,12 @@ import sys
 import threading
 import time
 from functools import lru_cache
+from datetime import date as Date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -22,9 +23,19 @@ from fda.config import DATA_DIR, MODEL_DIR, PROC_DIR  # noqa: E402
 from fda.live import recent_inst  # noqa: E402
 from fda.recommend import plan_trip  # noqa: E402
 from fda.routes import ROUTES  # noqa: E402
+from fda.cities import CITIES, city_pairs, pair_id
+from fda import recommend as forecaster
+from fda.transit import bus_trips, rail_trips
+from fda.road_normal import normal_minutes
 
 WEB = ROOT / "web"
-APP_ROUTES = ["TPE-TNN", "TNN-TPE", "TPE-HSZ", "HSZ-TPE"]
+def available_routes(model_dir=MODEL_DIR):
+    legacy = ['TPE-TNN', 'TNN-TPE', 'TPE-HSZ', 'HSZ-TPE']
+    return legacy + [pair_id(a, b) for a, b in city_pairs()
+                     if pair_id(a, b) not in legacy and (model_dir / f'{pair_id(a, b)}.onnx').exists()]
+
+
+APP_ROUTES = available_routes()
 STALE = pd.Timedelta(hours=2)
 NO_DEADLINE = pd.Timedelta(hours=12)   # longer than any route's worst trip: the deadline never binds
 FMT = "%Y-%m-%dT%H:%M"
@@ -196,6 +207,64 @@ def api_segments(route: str, depart: str, p50: float | None = None):
     return _plain(segment_view(route, pd.Timestamp(depart), p50))
 
 
+@app.get('/api/compare')
+def api_compare(origin: str = Query(alias='from'), dest: str = Query(alias='to'), date: Date = Query()):
+    if origin not in CITIES or dest not in CITIES or origin == dest:
+        raise HTTPException(400, '請選擇兩個不同的國1城市')
+    now = taipei_now()
+    if date < now.date() or pd.Timestamp(date) >= forecaster.plan_until():
+        raise HTTPException(400, f'日期需介於今天與 {forecaster.plan_until()-pd.Timedelta(days=1):%Y-%m-%d}')
+    rid = pair_id(origin,dest)
+    buses = bus_trips(origin,dest,date)
+    pred, mode, last_time = None, 'schedule', pd.NaT
+    if rid in APP_ROUTES and buses:
+        hist, last_time = recent_inst(rid,now)
+        start = pd.Timestamp(date)
+        end = start + pd.Timedelta(days=1) - pd.Timedelta(minutes=5)
+        # Near midnight the final departure can still use its 5-minute slot.
+        if end > now:
+            pred, mode = forecaster.forecast_window(rid,(start,end),now,hist if not hist.empty else None)
+    rows = []
+    def row(t):
+        return dict(kind=t.mode, mode=t.mode, operator=t.operator, name=t.name,
+                    depart=_iso(t.depart), arrive_sched=_iso(t.arrive),
+                    arrive_p10=None, arrive_p50=None, arrive_p90=None, late_min=None, state=None,
+                    from_stop=t.from_stop,to_stop=t.to_stop,
+                    duration_min=round((t.arrive-t.depart)/pd.Timedelta(minutes=1)))
+    for t in buses:
+        item = row(t)
+        slot = t.depart.floor('5min')
+        normal = normal_minutes(rid, slot) if pred is not None else None
+        if pred is not None and slot in pred.index and normal is not None:
+            p = pred.loc[slot]
+            scheduled_minutes = (t.arrive-t.depart)/pd.Timedelta(minutes=1)
+            for q in ('p10','p50','p90'):
+                duration = max(0,scheduled_minutes+float(p[q])-normal)
+                item[f'arrive_{q}'] = _iso(t.depart+pd.Timedelta(minutes=duration))
+            duration50 = max(0,scheduled_minutes+float(p.p50)-normal)
+            item['late_min'] = round(duration50-scheduled_minutes)
+            item['state'] = _state(float(p.p50)/normal)
+            item['road_ratio'] = round(float(p.p50)/normal,4)
+            item['normal_road_min'] = round(normal,3)
+            item['duration_min'] = round(duration50,1)
+        rows.append(item)
+    if not any(r['arrive_p50'] is not None for r in rows):
+        mode = 'schedule'
+    used = {}
+    for rail_mode in ('tra','thsr'):
+        trips, timetable_date = rail_trips(rail_mode,origin,dest,date)
+        used[rail_mode] = str(timetable_date) if timetable_date else None
+        for t in trips:
+            item = row(t)
+            item.update(arrive_p10=_iso(t.arrive),arrive_p50=_iso(t.arrive),arrive_p90=_iso(t.arrive),late_min=0)
+            rows.append(item)
+    warning = '依往年同類日子推估，請參考 P10–P90 範圍。' if mode == 'calendar' else None
+    if mode == 'forecast' and not pd.isna(last_time) and now-last_time > STALE:
+        warning = f'路況資料停在 {last_time:%m/%d %H:%M}，已超過 2 小時，預測可能不準。'
+    return _plain(dict(route=rid,date=str(date),mode=mode,data_time=None if pd.isna(last_time) else _iso(last_time),
+                       warning=warning,rows=sorted(rows,key=lambda r:r['depart']),rail_timetable_date=used))
+
+
 @app.post("/api/feedback")
 def api_feedback(q: FeedbackIn):
     w0, w1, latest = _parse(q)
@@ -211,16 +280,21 @@ def _coast():
 
 @app.get("/api/meta")
 def api_meta():
-    routes = []
-    for rid in APP_ROUTES:
-        r = ROUTES[rid]
-        a, b = r.name.split("→")
-        try:
-            geom = route_assets(rid)[0]
-        except (FileNotFoundError, KeyError):
-            geom = []
-        routes.append(dict(id=rid, name=r.name, origin=a, dest=b, km=round(abs(r.km_to - r.km_from)), geometry=geom))
-    return dict(routes=routes, coast=_coast(), now=_iso(taipei_now()))
+    return dict(cities=[dict(code=c.code, name=c.name) for c in CITIES.values()],
+                routes=[_route_info(rid) for rid in APP_ROUTES], coast=_coast(), now=_iso(taipei_now()))
+
+
+def _route_info(rid):
+    r = ROUTES[rid]
+    a, b = r.name.split('→')
+    return dict(id=rid, name=r.name, origin=a, dest=b, km=round(abs(r.km_to - r.km_from)))
+
+
+@app.get('/api/route/{route_id}')
+def api_route(route_id: str):
+    if route_id not in APP_ROUTES:
+        raise HTTPException(404, '不支援的路線')
+    return dict(_route_info(route_id), geometry=route_assets(route_id)[0])
 
 
 @app.get("/api/fuzzy")
@@ -270,12 +344,18 @@ def page_analysis():
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")
+_timetables_day = None
 
 
 def _refresh(mode: str):
     """FDA_FETCH=1: pull the relay file the Taiwan PC uploads to HF (tisvcloud blocks the Render host).
     FDA_FETCH=direct: fetch tisvcloud directly (works from a Taiwan IP)."""
     from fda import download, relay
+    global _timetables_day
+    day=taipei_now().date()
+    if _timetables_day != day:
+        if relay.pull_timetables(DATA_DIR/'static') and relay.timetables_current(DATA_DIR/'static',day):
+            _timetables_day=day
     try:
         if mode == "direct":
             download.fetch_hours(taipei_now())          # Taipei time: server clocks may be UTC
@@ -308,4 +388,3 @@ def api_health():
     from fda import download
     return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") in ("1", "direct"),
                 fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted())
-

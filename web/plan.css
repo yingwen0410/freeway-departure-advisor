@@ -1,4 +1,16 @@
 .layout { container: page / inline-size; }
+.reasoning { min-inline-size: 0; }
+.compare-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.compare-filters button { padding: .35rem .8rem; min-block-size: 2.5rem; }
+.compare-filters button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.compare-scroll { overflow-x: auto; max-inline-size: 100%; }
+#compare-table { inline-size: 100%; min-inline-size: 42rem; border-collapse: collapse; font-size: .8rem; }
+#compare-table th, #compare-table td { padding: .65rem .5rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--hair); }
+#compare-table small { display: block; color: var(--ink-2); font-size: .7rem; margin-block-start: .25rem; }
+#compare-table tr[data-kind="bus"] td:first-child { border-inline-start: 3px solid var(--smooth); }
+#compare-table tr[data-kind="tra"] td:first-child { border-inline-start: 3px solid var(--busy); }
+#compare-table tr[data-kind="thsr"] td:first-child { border-inline-start: 3px solid var(--jam); }
+#compare-table .compare-badge { color: var(--ink); font-weight: 500; }
 
 .columns { display: grid; grid-template-columns: 1fr; gap: 2.5rem; padding-block-start: 2rem; }
 @container page (inline-size > 62rem) {
@@ -18,7 +30,7 @@
 @container page (inline-size > 34rem) { .trip-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .field { display: grid; gap: 0.1rem; }
 .field label { font-size: 0.78rem; color: var(--ink-2); }
-.field-route { grid-column: 1 / -1; }
+.field-route { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .field-check { display: flex; gap: 0.5rem; align-items: center; min-block-size: 2.5rem; }
 .field-check label { font-size: 0.85rem; color: var(--ink); }
 .field-more { grid-column: 1 / -1; }

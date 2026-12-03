@@ -139,3 +139,12 @@ def merge_split_segments(chain: list, seg_tt: dict):
             out_chain.append((a, b))
             i += 1
     return out_chain, out_seg
+
+
+from fda.cities import CITIES, city_pairs, pair_id
+
+for _a, _b in city_pairs():
+    _origin, _dest = CITIES[_a], CITIES[_b]
+    ROUTES.setdefault(pair_id(_a, _b), Route(
+        f'{_origin.name}→{_dest.name}', '01F',
+        'S' if _origin.km < _dest.km else 'N', _origin.km, _dest.km))

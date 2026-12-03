@@ -2,41 +2,72 @@ import {
   el, clear, parseT, isoT, hhmm, dateLabel, duration, shortDur,
   STATE_TEXT, STATE_VAR, ttState, getJSON, debounce,
 } from "./shared.js";
+import {selection, destinationOptions, routeLoader} from './route-picker.js';
+import {renderCompare, timetableNotes} from './compare.js';
+import {createTripSession} from './trip-session.js';
 
 const $ = (id) => document.getElementById(id);
 const MAJOR = ["桃園", "新竹", "台中", "嘉義"];
 let meta = null;
 let plan = null;
 let proj = null;
+const loadRoute = routeLoader(getJSON);
+const routeId = () => `${$('origin').value}-${$('dest').value}`;
+const routeSummary = () => meta.routes.find(r => r.id === routeId());
+const session = createTripSession(getJSON);
+let submitting = false;
+let comparisonFilter = 'all';
 
 // ------------------------------------------------------------------ boot
 init().catch((e) => showStatus(`無法載入：${e.message}`));
 
 async function init() {
   meta = await getJSON("/api/meta");
-  const sel = $("route");
-  for (const r of meta.routes) {
-    const o = document.createElement("option");
-    o.value = r.id;
-    o.textContent = `${r.origin} → ${r.dest}（國道 1 號 · ${r.km} km）`;
-    sel.appendChild(o);
+  for (const id of ['origin', 'dest']) {
+    for (const c of meta.cities) {
+      const o = document.createElement('option');
+      o.value = c.code; o.textContent = c.name;
+      $(id).appendChild(o);
+    }
+    $(id).addEventListener('change', () => changeRoute().catch(e => showStatus(e.message)));
   }
+  const initial = meta.routes.find(r => r.id === 'KHH-TNN') || meta.routes[0];
+  if (initial) [$('origin').value, $('dest').value] = initial.id.split('-');
   setDefaults();
-  sel.addEventListener("change", () => { resetResults(); drawBaseMap(); setTitle(); setDefaults(); });
   $("trip").addEventListener("submit", onSubmit);
-  for (const id of ["day", "latest"]) $(id).addEventListener("input", () => setError(""));
+  for (const id of ["day", "latest"]) $(id).addEventListener("input", () => changeRoute().catch(e=>showStatus(e.message)));
+  $('avoid_night').addEventListener('change',()=>changeRoute().catch(e=>showStatus(e.message)));
   $("when").addEventListener("input", onScrub);
   for (const b of document.querySelectorAll("#feedback button")) b.addEventListener("click", onFeedback);
-  setTitle();
-  drawBaseMap();
+  for (const b of document.querySelectorAll('#compare-filters button')) b.addEventListener('click', () => {
+    comparisonFilter=b.dataset.filter; showCompare();
+  });
+  await changeRoute();
 }
 
-const currentRoute = () => meta.routes.find((r) => r.id === $("route").value);
+async function currentRoute() { return loadRoute(routeId()); }
+
+function validateSelection() {
+  const state = selection($('origin').value, $('dest').value, meta.routes);
+  $('go').disabled = submitting || !state.valid;
+  setError(state.error);
+  return state.valid;
+}
+
+async function changeRoute() {
+  session.invalidate();
+  resetResults();
+  for (const c of destinationOptions($('origin').value, meta.cities, meta.routes)) {
+    [...$('dest').options].find(o => o.value === c.code).disabled = c.disabled;
+  }
+  setTitle();
+  clear($('map'));
+  if (validateSelection()) await drawBaseMap();
+}
 
 function setTitle() {
-  const r = currentRoute();
-  $("t-origin").textContent = r.origin;
-  $("t-dest").textContent = r.dest;
+  $("t-origin").textContent = meta.cities.find(c => c.code === $('origin').value)?.name || '';
+  $("t-dest").textContent = meta.cities.find(c => c.code === $('dest').value)?.name || '';
 }
 
 function setDefaults() {
@@ -71,42 +102,78 @@ function showStatus(msg) {
 
 function resetResults() {
   plan = null;
-  for (const id of ["decision", "ribbon-sec", "alt-sec", "scrubber"]) $(id).hidden = true;
+  session.clearComparison();
+  for (const id of ["decision", "ribbon-sec", "alt-sec", "scrubber", "compare"]) $(id).hidden = true;
   $("empty").hidden = false;
   showStatus("");
 }
 
 async function onSubmit(ev) {
   ev.preventDefault();
+  if (!validateSelection()) return;
   if (!$("day").value) return setError("請選擇哪一天出發。");
   const w = tripWindow();
   if (w.depart_to <= w.depart_from) return setError("今天已經太晚了，請選明天以後。");
   if (w.latest && w.latest <= w.depart_from) return setError("最晚抵達要晚於現在。");
   setError("");
   const go = $("go");
+  const request = session.capture({origin:$('origin').value,dest:$('dest').value,date:$('day').value,
+    route:routeId(),...w,avoid_night:$('avoid_night').checked});
+  submitting = true;
   go.disabled = true;
   go.textContent = "計算中…";
   try {
-    plan = await getJSON("/api/plan", {
+    const result = await getJSON("/api/plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ route: $("route").value, ...w, avoid_night: $("avoid_night").checked }),
+      body: JSON.stringify({route:request.route,depart_from:request.depart_from,depart_to:request.depart_to,
+        latest:request.latest,avoid_night:request.avoid_night}),
     });
-    render();
+    if (!session.current(request)) return;
+    plan = result;
+    await render(request);
+    if (session.current(request)) await loadCompare(request);
   } catch (e) {
-    resetResults();
-    setError(e.message);
+    if (session.current(request)) { resetResults(); setError(e.message); }
   } finally {
-    go.disabled = false;
+    submitting = false;
+    go.disabled = !selection($('origin').value, $('dest').value, meta.routes).valid;
     go.textContent = "推薦出發時間";
   }
 }
 
+async function loadCompare(request) {
+  $('compare-table').replaceChildren();
+  $('compare-empty').hidden=true;
+  try {
+    const result=await session.loadCompare(request);
+    if (!result) return;
+    $('compare-notes').textContent=timetableNotes(result,request.origin,request.dest).join(' ');
+    $('compare').hidden=false;
+    showCompare();
+  } catch(e) {
+    if (!session.current(request)) return;
+    $('compare').hidden=false;
+    $('compare-notes').textContent=`無法載入班次：${e.message}`;
+    $('compare-table').replaceChildren();
+  }
+}
+
+function showCompare() {
+  const comparison=session.comparison;
+  if (!comparison) return;
+  const count=renderCompare($('compare-table'),comparison.rows,comparisonFilter);
+  $('compare-empty').hidden=!!count;
+  $('compare-empty').textContent=comparison.rows.length ? '這個交通方式沒有班次資料' : '這段沒有客運或鐵路班次資料';
+  for (const b of document.querySelectorAll('#compare-filters button')) b.setAttribute('aria-pressed',String(b.dataset.filter===comparisonFilter));
+}
+
 // ------------------------------------------------------------------ render
-function render() {
+async function render(request) {
   $("empty").hidden = true;
   const notes = [];
   if (plan.warning) notes.push(plan.warning);
+  if (plan.mode === 'calendar') notes.push('依往年同類日子推估，請參考 P10–P90 範圍。');
   if (!plan.feasible && plan.message) notes.push(plan.message);
   showStatus(notes.join(" "));
   $("data-time").textContent = plan.data_time
@@ -115,7 +182,8 @@ function render() {
   renderRibbon();
   renderAlternatives();
   setupScrubber();
-  drawBaseMap();
+  await drawBaseMap();
+  if (!session.current(request) || !plan) return;
   if (plan.map.segments.length) paintSegments(plan.map.segments);
 }
 
@@ -127,8 +195,8 @@ function renderDecision() {
   $("decision-label").firstChild.textContent = plan.feasible ? "建議出發 " : "最早抵達的選項 ";
   $("d-date").textContent = dateLabel(b.depart);
   $("d-time").textContent = hhmm(b.depart);
-  const dest = currentRoute().dest;
-  $("d-summary").textContent = `約 ${duration(b.p50)}抵達${dest}，預計 ${hhmm(b.arrive)}`;
+  const dest = routeSummary().dest;
+  $("d-summary").textContent = `約 ${duration(b.p50)}抵達${dest}，預計 ${hhmm(b.arrive)}；P10–P90 車程 ${shortDur(b.p10)}–${shortDur(b.p90)}`;
   const sv = $("d-savings");
   clear(sv);
   const parts = [];
@@ -255,7 +323,10 @@ function project(coast) {
   return { W, H, f: ([lon, lat]) => [left + (lon - minX) * k * scale, 20 + (maxY - lat) * scale] };
 }
 
-function drawBaseMap() {
+async function drawBaseMap() {
+  const request = session.capture({route:routeId()});
+  const route = await currentRoute();
+  if (!session.current(request)) return;
   const svg = $("map");
   clear(svg);
   proj = project(meta.coast);
@@ -268,7 +339,6 @@ function drawBaseMap() {
   for (const ring of meta.coast) {
     el("path", { d: "M" + ring.map((p) => proj.f(p).map((v) => v.toFixed(1)).join(",")).join("L") + "Z", class: "coast" }, g);
   }
-  const route = currentRoute();
   el("g", { id: "corridor" }, svg);
   el("g", { id: "callouts", "aria-hidden": "true" }, svg);
   paintSegments(route.geometry.map((s) => ({ ...s, state: "unknown" })), true);
@@ -279,7 +349,7 @@ function labelPlaces(geom) {
   if (!geom.length) return;
   const svg = $("map");
   const g = el("g", { "aria-hidden": "true" }, svg);
-  const route = currentRoute();
+  const route = routeSummary();
   const picks = [{ name: route.origin, lonlat: geom[0].from_lonlat, km: geom[0].km_from, east: true }];
   for (const name of MAJOR) {
     const s = geom.find((x) => x.label.startsWith(name));
@@ -405,18 +475,19 @@ function syncSlider() {
   return { t, p50 };
 }
 
-const fetchSegments = debounce(async (t, p50) => {
+const fetchSegments = debounce(async (request,t, p50) => {
   try {
-    const segs = await getJSON(`/api/segments?route=${encodeURIComponent($("route").value)}&depart=${encodeURIComponent(isoT(new Date(t)))}&p50=${p50}`);
+    const segs = await session.loadSegments(request,isoT(new Date(t)),p50);
+    if (!segs) return;
     paintSegments(segs);
   } catch (e) {
-    showStatus(`無法更新地圖：${e.message}`);
+    if (session.current(request)) showStatus(`無法更新地圖：${e.message}`);
   }
 }, 120);
 
 function onScrub() {
   const { t, p50 } = syncSlider();
-  fetchSegments(t, p50);
+  fetchSegments(session.capture({route:routeId()}),t, p50);
 }
 
 // ------------------------------------------------------------------ feedback
@@ -425,7 +496,7 @@ async function onFeedback(ev) {
     await getJSON("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ route: $("route").value, ...tripWindow(), avoid_night: $("avoid_night").checked,
+      body: JSON.stringify({ route: routeId(), ...tripWindow(), avoid_night: $("avoid_night").checked,
                              value: ev.currentTarget.dataset.value }),
     });
     $("fb-thanks").textContent = "謝謝回饋";

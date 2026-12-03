@@ -36,8 +36,8 @@
 
         <form id="trip" class="trip-form">
           <div class="field field-route">
-            <label for="route">路線</label>
-            <select id="route" name="route"></select>
+            <div class="field"><label for="origin">起點</label><select id="origin" name="origin"></select></div>
+            <div class="field"><label for="dest">終點</label><select id="dest" name="dest"></select></div>
           </div>
           <div class="field">
             <label for="day">哪一天出發</label>
@@ -68,6 +68,23 @@
           <p class="lead" id="d-summary"></p>
           <p class="savings" id="d-savings"></p>
           <ul class="reasons" id="d-reasons"></ul>
+        </section>
+
+        <section id="compare" aria-labelledby="compare-title" hidden>
+          <hr class="rule">
+          <h2 id="compare-title" class="section-title">當天客運・台鐵・高鐵班次</h2>
+          <p id="compare-notes" class="fine"></p>
+          <div id="compare-filters" class="compare-filters" role="group" aria-label="交通方式篩選">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="bus" aria-pressed="false">客運</button>
+            <button type="button" data-filter="tra" aria-pressed="false">台鐵</button>
+            <button type="button" data-filter="thsr" aria-pressed="false">高鐵</button>
+          </div>
+          <p id="compare-empty" class="fine" role="status" hidden>這段沒有客運或鐵路班次資料</p>
+          <div class="compare-scroll" role="region" aria-label="班次比較表，可左右捲動" tabindex="0">
+            <table id="compare-table"></table>
+          </div>
+          <p class="fine">客運顯示預測抵達範圍；台鐵、高鐵僅顯示表定時間，不預測誤點。班次請以業者公告為準。</p>
         </section>
 
         <div id="empty" class="empty">

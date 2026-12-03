@@ -78,8 +78,8 @@ def recommend(pred: pd.DataFrame, free_flow: float, window: tuple, latest_arriva
     return Recommendation(picked, True, "", mode, pred)
 
 
-def plan_trip(route_id: str, window: tuple, latest_arrival: pd.Timestamp, avoid_night: bool,
-              now: pd.Timestamp, tt_recent: pd.Series | None) -> Recommendation:
+def forecast_window(route_id: str, window: tuple, now: pd.Timestamp,
+                    tt_recent: pd.Series | None) -> tuple[pd.DataFrame, str]:
     if window[1] <= now:
         raise ValueError("出發時段已經過去")
     if window[1] > plan_until():
@@ -98,5 +98,12 @@ def plan_trip(route_id: str, window: tuple, latest_arrival: pd.Timestamp, avoid_
             chunks.append(predict(model, meta, t, None, H))
             t += FORECAST_LIMIT
         pred, mode = pd.concat(chunks), "calendar"
-    window = (max(window[0], tau), window[1])
+    return pred, mode
+
+
+def plan_trip(route_id: str, window: tuple, latest_arrival: pd.Timestamp, avoid_night: bool,
+              now: pd.Timestamp, tt_recent: pd.Series | None) -> Recommendation:
+    pred, mode = forecast_window(route_id, window, now, tt_recent)
+    _, meta = load_forecaster(route_id)
+    window = (max(window[0], now.floor('5min')), window[1])
     return recommend(pred, meta["free_flow"], window, latest_arrival, avoid_night, build_engine(), mode=mode)

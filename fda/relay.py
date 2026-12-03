@@ -5,6 +5,9 @@ PC:     python scripts/relay.py            (Windows scheduled task, every 15 min
 Server: pull() inside app.api's refresh loop
 """
 import os
+import json
+import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -15,6 +18,127 @@ from fda import download as dl
 
 REPO_ID = os.environ.get("FDA_LIVE_REPO", "chao432567/fda-live")
 FILE = "recent.parquet"
+TIMETABLE_PATTERN=r'(bus/(timetable|[A-Z]{3}-[A-Z]{3})|rail/(tra|thsr)/\d{4}-\d{2}-\d{2})\.json'
+
+
+def _timetable_files(root):
+    for path in root.rglob('*.json'):
+        rel = path.relative_to(root).as_posix()
+        if re.fullmatch(TIMETABLE_PATTERN,rel):
+            yield path
+
+
+def _valid_timetable(data, bus):
+    if not isinstance(data,list):
+        return False
+    for row in data:
+        required=('operator','route','days','stops') if bus else ('train','kind','stops')
+        if not isinstance(row,dict) or any(k not in row for k in required):
+            return False
+        stops=row['stops']
+        if not isinstance(stops,list) or any(not isinstance(s,list) or len(s)!=(3 if bus else 2) for s in stops):
+            return False
+        if bus and (not isinstance(row['days'],list) or len(row['days'])!=7):
+            return False
+        if any(k in row and (not isinstance(row[k],list) or len(row[k])!=len(stops))
+               for k in ('arrivals','boarding','arrival_days','depart_days')):
+            return False
+    return True
+
+
+def _timetable_manifest(root):
+    try:
+        info=json.loads((root/'timetable_status.json').read_text(encoding='utf-8'))
+        if not isinstance(info,dict) or not info.get('files'):
+            return None
+        if any(not isinstance(p,str) or not re.fullmatch(TIMETABLE_PATTERN,p) for p in info['files']):
+            return None
+        for key in ('generated_for','window_start','window_end'):
+            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',info.get(key,'')):
+                return None
+        return info
+    except (OSError,ValueError,TypeError):
+        return None
+
+
+def timetables_current(root: Path, day) -> bool:
+    info=_timetable_manifest(root)
+    return bool(info and info.get('complete') and not info.get('unavailable')
+                and info['generated_for']==str(day) and all((root/p).exists() for p in info['files']))
+
+
+def _hub_timetables():
+    from huggingface_hub import snapshot_download
+    return Path(snapshot_download(REPO_ID,repo_type='dataset',allow_patterns=['timetables/*']))
+
+
+def pull_timetables(dest: Path, download=_hub_timetables) -> int:
+    """Pull whitelisted JSON only; a failed or corrupt download preserves deployed copies."""
+    try:
+        src=Path(download())
+    except Exception:
+        return 0
+    if (src/'timetables').is_dir():
+        src=src/'timetables'
+    count=0
+    copied=set()
+    for path in _timetable_files(src):
+        try:
+            content=path.read_bytes()
+            if not _valid_timetable(json.loads(content),path.parent.name=='bus'):
+                continue
+            target=dest/path.relative_to(src)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            temporary=target.with_suffix('.tmp')
+            temporary.write_bytes(content)
+            temporary.replace(target)
+            count+=1
+            copied.add(path.relative_to(src).as_posix())
+        except (OSError,ValueError):
+            continue
+    info=_timetable_manifest(src)
+    if info and set(info['files'])<=copied:
+        if info.get('complete') and not info.get('unavailable'):
+            for path in _timetable_files(dest):
+                rel=path.relative_to(dest).as_posix()
+                if rel.startswith('rail/') and not info['window_start']<=path.stem<=info['window_end']:
+                    path.unlink()
+        temporary=dest/'timetable_status.tmp'
+        temporary.write_text(json.dumps(info),encoding='utf-8')
+        temporary.replace(dest/'timetable_status.json')
+    return count
+
+
+def push_timetables(dir: Path) -> int:
+    """PC only. Stage public timetable files so unrelated data cannot be uploaded."""
+    from huggingface_hub import HfApi
+    files=list(_timetable_files(dir))
+    if not files:
+        return 0
+    with tempfile.TemporaryDirectory(prefix='fda-timetables-') as staging:
+        for path in files:
+            target=Path(staging)/path.relative_to(dir)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(path,target)
+        info=_timetable_manifest(dir)
+        if info:
+            shutil.copyfile(dir/'timetable_status.json',Path(staging)/'timetable_status.json')
+        deletes=['rail/tra/*.json','rail/thsr/*.json'] if info and info.get('complete') else None
+        HfApi().upload_folder(folder_path=staging,path_in_repo='timetables',repo_id=REPO_ID,
+                             repo_type='dataset',commit_message='Refresh public transit timetables',delete_patterns=deletes)
+    return len(files)
+
+
+def refresh_timetables_daily(now, stamp: Path, fetch, upload) -> int:
+    day=str(now.date())
+    if stamp.exists() and stamp.read_text(encoding='utf-8').strip()==day:
+        return 0
+    result=fetch()
+    count=upload()
+    if count and not (isinstance(result,dict) and result.get('unavailable')):
+        stamp.parent.mkdir(parents=True,exist_ok=True)
+        stamp.write_text(day,encoding='utf-8')
+    return count
 
 
 def export_recent(now: pd.Timestamp, hours: int = 8, in_dir: Path = dl.M04A_DIR) -> pd.DataFrame:

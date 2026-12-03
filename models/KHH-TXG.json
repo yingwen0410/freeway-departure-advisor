@@ -1,0 +1,13 @@
+{
+  "route": "KHH-TXG",
+  "free_flow": 98.76717559625166,
+  "k": 72,
+  "H": 288,
+  "hidden": 64,
+  "layers": 2,
+  "best_val_pinball": 0.04317047491313693,
+  "train_end": "2025-12-31",
+  "val": "2026-01-01..2026-06-30 minus test days",
+  "mask_frac": 0.3,
+  "seed": 0
+}
