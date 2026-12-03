@@ -270,24 +270,29 @@ def page_analysis():
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
-def _refresh_loop(every_s=900):
-    from fda import download
+def _refresh_loop(mode: str):
+    """FDA_FETCH=1: pull the relay file the Taiwan PC uploads to HF (tisvcloud blocks the Render host).
+    FDA_FETCH=direct: fetch tisvcloud directly (works from a Taiwan IP)."""
+    from fda import download, relay
     while True:
         try:
-            download.fetch_hours(taipei_now())      # Taipei time: Render's clock is UTC
+            if mode == "direct":
+                download.fetch_hours(taipei_now())      # Taipei time: server clocks may be UTC
+            else:
+                relay.pull()
         except Exception as e:
             download.FETCH_STATUS["error"] = f"{type(e).__name__}: {e}"[:200]
-            print("fetch_hours failed:", e, flush=True)
-        time.sleep(every_s)
+            print("refresh failed:", e, flush=True)
+        time.sleep(900 if mode == "direct" else 300)
 
 
 @app.get("/api/health")
 def api_health():
     """Live-data and usage-log status, readable from outside (Render logs are hard to search)."""
     from fda import download
-    return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") == "1",
+    return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") in ("1", "direct"),
                 fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted())
 
 
-if os.environ.get("FDA_FETCH") == "1":
-    threading.Thread(target=_refresh_loop, daemon=True).start()
+if os.environ.get("FDA_FETCH") in ("1", "direct"):
+    threading.Thread(target=_refresh_loop, args=(os.environ["FDA_FETCH"],), daemon=True).start()
