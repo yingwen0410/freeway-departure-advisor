@@ -270,20 +270,34 @@ def page_analysis():
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
-def _refresh_loop(mode: str):
+def _refresh(mode: str):
     """FDA_FETCH=1: pull the relay file the Taiwan PC uploads to HF (tisvcloud blocks the Render host).
     FDA_FETCH=direct: fetch tisvcloud directly (works from a Taiwan IP)."""
     from fda import download, relay
+    try:
+        if mode == "direct":
+            download.fetch_hours(taipei_now())          # Taipei time: server clocks may be UTC
+        else:
+            relay.pull()
+    except Exception as e:
+        download.FETCH_STATUS["error"] = f"{type(e).__name__}: {e}"[:200]
+        print("refresh failed:", e, flush=True)
+
+
+def _refresh_loop(mode: str):
     while True:
-        try:
-            if mode == "direct":
-                download.fetch_hours(taipei_now())      # Taipei time: server clocks may be UTC
-            else:
-                relay.pull()
-        except Exception as e:
-            download.FETCH_STATUS["error"] = f"{type(e).__name__}: {e}"[:200]
-            print("refresh failed:", e, flush=True)
         time.sleep(900 if mode == "direct" else 300)
+        _refresh(mode)
+
+
+@app.on_event("startup")
+def _start_refresh():
+    """First refresh runs before the first request is served: a Render free instance is woken by a visitor,
+    and that visit should already see live data. The loop then refreshes in the background."""
+    mode = os.environ.get("FDA_FETCH")
+    if mode in ("1", "direct"):
+        _refresh(mode)
+        threading.Thread(target=_refresh_loop, args=(mode,), daemon=True).start()
 
 
 @app.get("/api/health")
@@ -293,6 +307,3 @@ def api_health():
     return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") in ("1", "direct"),
                 fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted())
 
-
-if os.environ.get("FDA_FETCH") in ("1", "direct"):
-    threading.Thread(target=_refresh_loop, args=(os.environ["FDA_FETCH"],), daemon=True).start()

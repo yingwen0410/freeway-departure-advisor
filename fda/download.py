@@ -145,6 +145,7 @@ def fetch_hours(now: pd.Timestamp, hours: int = 7, out_dir: Path = M04A_DIR, see
     """
     seen = _SEEN if seen is None else seen
     frames, start = [], time.time()
+    FETCH_STATUS["error"] = None                       # report only this run's failures
     for t in pd.date_range((now - pd.Timedelta(hours=hours)).floor("h"), now.floor("h"), freq="h"):
         url = hourly_dir_url(t.date(), t.hour)
         try:
