@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="text-scale" content="scale">
-  <title>出發建議・國道車流預測</title>
-  <meta name="description" content="預測國道各出發時刻的車程，推薦最佳出發時間並說明理由。">
+  <title>搭哪班不會塞・國道車流預測</title>
+  <meta name="description" content="客運、台鐵、高鐵班次放在一起比，哪一班客運不會卡在國道上。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Jura:wght@300&family=Noto+Sans+TC:wght@300;400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Noto+Sans+TC:wght@300;400;500;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
-  <link rel="stylesheet" href="/static/plan.css">
-  <script type="module" src="/static/plan.js"></script>
+  <link rel="stylesheet" href="/static/rides.css">
+  <script type="module" src="/static/rides.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要內容</a>
@@ -19,141 +18,62 @@
     <p class="wordmark">國道車流預測</p>
     <nav class="site-nav" aria-label="主要頁面">
       <ul>
-        <li><a href="/" aria-current="page">出發建議</a></li>
-        <li><a href="/analysis">分析報告</a></li>
-        <li><a href="#about">說明</a></li>
+        <li><a href="/" aria-current="page">搭車</a></li>
+        <li><a href="/drive">自己開車</a></li>
       </ul>
     </nav>
   </header>
 
-  <main id="main" class="layout">
-    <div class="columns">
-      <section class="reasoning" aria-labelledby="trip-title">
-        <h1 id="trip-title" class="trip-title">
-          <span id="t-origin">台北</span><span class="arrow" aria-hidden="true"></span><span id="t-dest">台南</span>
-          <span class="sr-only">的出發建議</span>
-        </h1>
+  <main id="main" class="rides">
+    <h1 class="sr-only">搭哪一班比較不會塞</h1>
 
-        <form id="trip" class="trip-form">
-          <div class="field field-route">
-            <div class="field"><label for="origin">起點</label><select id="origin" name="origin"></select></div>
-            <div class="field"><label for="dest">終點</label><select id="dest" name="dest"></select></div>
-          </div>
-          <div class="field">
-            <label for="day">哪一天出發</label>
-            <input type="date" id="day" name="day" required>
-          </div>
-          <div class="field field-check">
-            <input type="checkbox" id="avoid_night" name="avoid_night" checked>
-            <label for="avoid_night">不想開夜車（23:00–05:00）</label>
-          </div>
-          <details class="field-more">
-            <summary>有一定要抵達的時間嗎？</summary>
-            <div class="field">
-              <label for="latest">最晚抵達（不填＝不限）</label>
-              <input type="datetime-local" id="latest" name="latest">
-            </div>
-          </details>
-          <p id="form-error" class="form-error" role="alert" hidden></p>
-          <button type="submit" class="primary" id="go">推薦出發時間</button>
-        </form>
-
-        <hr class="rule">
-
-        <div id="status" role="status" class="status" hidden></div>
-
-        <section class="decision" aria-labelledby="decision-label" id="decision" hidden>
-          <p id="decision-label" class="kicker">建議出發 <span id="d-date" class="kicker-sub"></span></p>
-          <p class="big-time num" id="d-time" aria-describedby="d-summary"></p>
-          <p class="lead" id="d-summary"></p>
-          <p class="savings" id="d-savings"></p>
-          <ul class="reasons" id="d-reasons"></ul>
-        </section>
-
-        <section id="compare" aria-labelledby="compare-title" hidden>
-          <hr class="rule">
-          <h2 id="compare-title" class="section-title">當天客運・台鐵・高鐵班次</h2>
-          <p id="compare-notes" class="fine"></p>
-          <div id="compare-filters" class="compare-filters" role="group" aria-label="交通方式篩選">
-            <button type="button" data-filter="all" aria-pressed="true">全部</button>
-            <button type="button" data-filter="bus" aria-pressed="false">客運</button>
-            <button type="button" data-filter="tra" aria-pressed="false">台鐵</button>
-            <button type="button" data-filter="thsr" aria-pressed="false">高鐵</button>
-          </div>
-          <p id="compare-empty" class="fine" role="status" hidden>這段沒有客運或鐵路班次資料</p>
-          <div class="compare-scroll" role="region" aria-label="班次比較表，可左右捲動" tabindex="0">
-            <table id="compare-table"></table>
-          </div>
-          <p class="fine">客運顯示預測抵達範圍；台鐵、高鐵僅顯示表定時間，不預測誤點。班次請以業者公告為準。</p>
-        </section>
-
-        <div id="empty" class="empty">
-          <p class="section-title">選路線和日期，按「推薦出發時間」</p>
-          <p class="fine">系統會預測那天每 5 分鐘出發的車程，再用模糊推論挑出前 3 個推薦時刻，並告訴你為什麼。</p>
-        </div>
-
-        <section aria-labelledby="ribbon-title" id="ribbon-sec" hidden>
-          <hr class="rule">
-          <figure>
-            <h2 id="ribbon-title" class="section-title">一天之中，幾點出發最好</h2>
-            <svg id="ribbon" class="ribbon" role="img" aria-labelledby="ribbon-title ribbon-cap"></svg>
-            <figcaption id="ribbon-cap">每格 5 分鐘，顏色代表預測車程：
-              <span class="swatch s-smooth"></span>順暢
-              <span class="swatch s-busy"></span>車多
-              <span class="swatch s-jam"></span>壅塞。框內是你能出發的時段，▲ 是建議時刻。</figcaption>
-            <details class="data"><summary>以表格檢視每小時預測</summary><table id="ribbon-table"></table></details>
-          </figure>
-        </section>
-
-        <section aria-labelledby="alt-title" id="alt-sec" hidden>
-          <hr class="rule">
-          <h2 id="alt-title" class="section-title">其他選擇</h2>
-          <ol class="alts" id="alts"></ol>
-          <div class="feedback" id="feedback">
-            <span class="fine">這個建議有幫助嗎？</span>
-            <button type="button" data-value="useful">有幫助</button>
-            <button type="button" data-value="not_useful">沒幫助</button>
-            <span id="fb-thanks" class="fine" role="status"></span>
-          </div>
-        </section>
-      </section>
-
-      <section class="territory" aria-labelledby="map-title">
-        <div class="map-head">
-          <h2 id="map-title" class="section-title">沿途路況</h2>
-          <p class="fine" id="data-time"></p>
-        </div>
-        <figure class="map-figure">
-          <svg id="map" class="map" role="img" aria-labelledby="map-title map-cap"></svg>
-          <figcaption id="map-cap">
-            <span id="map-desc">照選定時刻出發，開到各路段時的預測路況。</span>
-            <span class="legend"><span class="swatch s-smooth"></span>順暢 <span class="swatch s-busy"></span>車多 <span class="swatch s-jam"></span>壅塞</span>
-          </figcaption>
-          <details class="data"><summary>以表格檢視各路段</summary><table id="seg-table"></table></details>
-        </figure>
-        <div class="scrubber" id="scrubber" hidden>
-          <label for="when" class="fine">地圖出發時刻 <output id="when-out" class="num" for="when"></output></label>
-          <input type="range" id="when" min="0" max="0" step="1" value="0">
-          <div class="scrub-ticks num" id="scrub-ticks" aria-hidden="true"></div>
-        </div>
-        <p class="fine method-note">各路段顏色＝該路段歷史同時段的典型車程，依 LSTM 對整條路線的預測等比例校正。</p>
-      </section>
-    </div>
-
-    <section id="about" class="about" aria-labelledby="about-title">
-      <hr class="rule">
-      <h2 id="about-title" class="section-title">說明</h2>
-      <div class="about-grid">
-        <p><strong>預測</strong>：以高公局 ETC 門架資料（2023 起）訓練 LSTM，預測未來 24 小時每個出發時刻的全程車程與可能範圍（P10–P90）。超過 24 小時改用只看星期與連假的日曆模式。</p>
-        <p><strong>推薦</strong>：以 Mamdani 模糊推論綜合「塞不塞、預測穩不穩、能不能準時、時段方不方便」四件事，挑出前 3 個彼此相隔至少 30 分鐘的出發時刻。</p>
-        <p><strong>限制</strong>：無法預測事故與臨時封閉；連假或異常日的誤差較大，請把建議當參考並留意即時路況。</p>
+    <form id="trip" class="trip" aria-label="路線和日期">
+      <div class="route">
+        <label class="place"><span>從</span><select id="origin" name="origin"></select></label>
+        <button type="button" id="swap" class="swap" aria-label="起點終點對調">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/></svg>
+        </button>
+        <label class="place"><span>到</span><select id="dest" name="dest"></select></label>
       </div>
+      <fieldset class="days">
+        <legend class="sr-only">哪一天</legend>
+        <div id="day-chips" class="chips"></div>
+        <label class="other-day"><span>其他日期</span><input type="date" id="day" name="day"></label>
+      </fieldset>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+    </form>
+
+    <p id="status" class="status" role="status"></p>
+
+    <section id="pick" class="pick" aria-labelledby="pick-title" hidden>
+      <h2 id="pick-title">最不會塞的客運</h2>
+      <p class="pick-time">
+        <span class="pick-at"><span id="pick-depart" class="num"></span><small>出發</small></span>
+        <span class="pick-arrow" aria-hidden="true"></span>
+        <span class="pick-at"><span id="pick-arrive" class="num"></span><small>約這時到</small></span>
+      </p>
+      <p id="pick-what" class="pick-what"></p>
+      <p class="pick-word"><span id="pick-word" class="ride-word"></span></p>
+    </section>
+
+    <section id="list" aria-labelledby="list-title" hidden>
+      <div class="list-head">
+        <h2 id="list-title">所有班次</h2>
+        <div id="filters" class="filters" role="group" aria-label="只看">
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="bus" aria-pressed="false">客運</button>
+          <button type="button" data-filter="tra" aria-pressed="false">台鐵</button>
+          <button type="button" data-filter="thsr" aria-pressed="false">高鐵</button>
+        </div>
+      </div>
+      <ol id="rides" class="ride-list"></ol>
+      <p id="list-empty" class="empty" hidden></p>
     </section>
   </main>
 
   <footer class="site-foot fine">
-    <span>資料來源：交通部高速公路局 TDCS M04A、ETC 門架位置；地圖：Natural Earth</span>
-    <span>國立臺灣科技大學 課程專題</span>
+    <span>班次以業者公告為準</span>
+    <span><a href="/analysis">分析報告</a>・國立臺灣科技大學 課程專題</span>
   </footer>
 </body>
 </html>

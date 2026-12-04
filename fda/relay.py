@@ -129,16 +129,23 @@ def push_timetables(dir: Path) -> int:
     return len(files)
 
 
+REFRESH_DAYS = 7   # TDX free tier has a monthly point quota; timetables rarely change
+
+
 def refresh_timetables_daily(now, stamp: Path, fetch, upload) -> int:
-    day=str(now.date())
-    if stamp.exists() and stamp.read_text(encoding='utf-8').strip()==day:
-        return 0
-    result=fetch()
-    count=upload()
-    if count and not (isinstance(result,dict) and result.get('unavailable')):
-        stamp.parent.mkdir(parents=True,exist_ok=True)
-        stamp.write_text(day,encoding='utf-8')
-    return count
+    """Fetch and upload timetables at most once every REFRESH_DAYS. The attempt is stamped before fetching,
+    so a failure waits for the next window instead of retrying every 15 min (that used up the TDX quota)."""
+    day=pd.Timestamp(now.date())
+    if stamp.exists():
+        try:
+            if day-pd.Timestamp(stamp.read_text(encoding='utf-8').strip())<pd.Timedelta(days=REFRESH_DAYS):
+                return 0
+        except ValueError:
+            pass
+    stamp.parent.mkdir(parents=True,exist_ok=True)
+    stamp.write_text(str(day.date()),encoding='utf-8')
+    fetch()
+    return upload()
 
 
 def export_recent(now: pd.Timestamp, hours: int = 8, in_dir: Path = dl.M04A_DIR) -> pd.DataFrame:

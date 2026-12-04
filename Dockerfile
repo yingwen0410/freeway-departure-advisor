@@ -16,6 +16,8 @@ COPY --chown=user data/calendar ./data/calendar
 COPY --chown=user data/static ./data/static
 COPY --chown=user data/processed/seg_profile_*.parquet ./data/processed/
 
+# WORKDIR is root-owned: give the app user a writable folder for the usage log and live data
+RUN mkdir -p usage data/raw && chown -R user /home/user/app/usage /home/user/app/data
 USER user
 ENV FDA_FETCH=1 PYTHONUNBUFFERED=1
 EXPOSE 7860

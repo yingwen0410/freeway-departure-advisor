@@ -3,7 +3,7 @@ import {
   STATE_TEXT, STATE_VAR, ttState, getJSON, debounce,
 } from "./shared.js";
 import {selection, destinationOptions, routeLoader} from './route-picker.js';
-import {renderCompare, timetableNotes} from './compare.js';
+import {initialTrip, saveTrip} from './rides-model.js';
 import {createTripSession} from './trip-session.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,6 @@ const routeId = () => `${$('origin').value}-${$('dest').value}`;
 const routeSummary = () => meta.routes.find(r => r.id === routeId());
 const session = createTripSession(getJSON);
 let submitting = false;
-let comparisonFilter = 'all';
 
 // ------------------------------------------------------------------ boot
 init().catch((e) => showStatus(`無法載入：${e.message}`));
@@ -31,17 +30,15 @@ async function init() {
     }
     $(id).addEventListener('change', () => changeRoute().catch(e => showStatus(e.message)));
   }
-  const initial = meta.routes.find(r => r.id === 'KHH-TNN') || meta.routes[0];
-  if (initial) [$('origin').value, $('dest').value] = initial.id.split('-');
+  const trip = initialTrip(localStorage, meta.routes, location.search);
+  [$('origin').value, $('dest').value] = [trip.origin, trip.dest];
   setDefaults();
+  if (trip.date && trip.date >= $('day').min) $('day').value = trip.date;
   $("trip").addEventListener("submit", onSubmit);
   for (const id of ["day", "latest"]) $(id).addEventListener("input", () => changeRoute().catch(e=>showStatus(e.message)));
   $('avoid_night').addEventListener('change',()=>changeRoute().catch(e=>showStatus(e.message)));
   $("when").addEventListener("input", onScrub);
   for (const b of document.querySelectorAll("#feedback button")) b.addEventListener("click", onFeedback);
-  for (const b of document.querySelectorAll('#compare-filters button')) b.addEventListener('click', () => {
-    comparisonFilter=b.dataset.filter; showCompare();
-  });
   await changeRoute();
 }
 
@@ -61,6 +58,7 @@ async function changeRoute() {
     [...$('dest').options].find(o => o.value === c.code).disabled = c.disabled;
   }
   setTitle();
+  if (selection($('origin').value, $('dest').value, meta.routes).valid) saveTrip(localStorage, {origin:$('origin').value, dest:$('dest').value});
   clear($('map'));
   if (validateSelection()) await drawBaseMap();
 }
@@ -102,8 +100,7 @@ function showStatus(msg) {
 
 function resetResults() {
   plan = null;
-  session.clearComparison();
-  for (const id of ["decision", "ribbon-sec", "alt-sec", "scrubber", "compare"]) $(id).hidden = true;
+  for (const id of ["decision", "ribbon-sec", "alt-sec", "scrubber"]) $(id).hidden = true;
   $("empty").hidden = false;
   showStatus("");
 }
@@ -132,7 +129,6 @@ async function onSubmit(ev) {
     if (!session.current(request)) return;
     plan = result;
     await render(request);
-    if (session.current(request)) await loadCompare(request);
   } catch (e) {
     if (session.current(request)) { resetResults(); setError(e.message); }
   } finally {
@@ -142,38 +138,12 @@ async function onSubmit(ev) {
   }
 }
 
-async function loadCompare(request) {
-  $('compare-table').replaceChildren();
-  $('compare-empty').hidden=true;
-  try {
-    const result=await session.loadCompare(request);
-    if (!result) return;
-    $('compare-notes').textContent=timetableNotes(result,request.origin,request.dest).join(' ');
-    $('compare').hidden=false;
-    showCompare();
-  } catch(e) {
-    if (!session.current(request)) return;
-    $('compare').hidden=false;
-    $('compare-notes').textContent=`無法載入班次：${e.message}`;
-    $('compare-table').replaceChildren();
-  }
-}
-
-function showCompare() {
-  const comparison=session.comparison;
-  if (!comparison) return;
-  const count=renderCompare($('compare-table'),comparison.rows,comparisonFilter);
-  $('compare-empty').hidden=!!count;
-  $('compare-empty').textContent=comparison.rows.length ? '這個交通方式沒有班次資料' : '這段沒有客運或鐵路班次資料';
-  for (const b of document.querySelectorAll('#compare-filters button')) b.setAttribute('aria-pressed',String(b.dataset.filter===comparisonFilter));
-}
-
 // ------------------------------------------------------------------ render
 async function render(request) {
   $("empty").hidden = true;
   const notes = [];
   if (plan.warning) notes.push(plan.warning);
-  if (plan.mode === 'calendar') notes.push('依往年同類日子推估，請參考 P10–P90 範圍。');
+  if (plan.mode === 'calendar') notes.push('依往年同一種日子估計。');
   if (!plan.feasible && plan.message) notes.push(plan.message);
   showStatus(notes.join(" "));
   $("data-time").textContent = plan.data_time
@@ -196,7 +166,7 @@ function renderDecision() {
   $("d-date").textContent = dateLabel(b.depart);
   $("d-time").textContent = hhmm(b.depart);
   const dest = routeSummary().dest;
-  $("d-summary").textContent = `約 ${duration(b.p50)}抵達${dest}，預計 ${hhmm(b.arrive)}；P10–P90 車程 ${shortDur(b.p10)}–${shortDur(b.p90)}`;
+  $("d-summary").textContent = `約 ${duration(b.p50)}到${dest}，預計 ${hhmm(b.arrive)}；最快 ${shortDur(b.p10)}、最慢 ${shortDur(b.p90)}`;
   const sv = $("d-savings");
   clear(sv);
   const parts = [];

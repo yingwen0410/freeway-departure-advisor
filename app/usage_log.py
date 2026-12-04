@@ -50,14 +50,27 @@ def compare_record(route_id: str, mode: str) -> dict:
                 window_hours=24, slack_hours=None, avoid_night=False, mode=f"compare:{mode}", feedback=None)
 
 
+def _ready() -> bool:
+    """Make the log folder; an unwritable disk is reported in LAST_ERROR instead of raising."""
+    global LAST_ERROR
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        return True
+    except OSError as e:
+        LAST_ERROR = f"{type(e).__name__}: {e}"[:300]
+        return False
+
+
 def persisted() -> bool:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    if not _ready():
+        return False
     _start_scheduler()
     return _scheduler is not None and LAST_ERROR is None
 
 
 def write(record: dict) -> None:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    if not _ready():
+        return
     _start_scheduler()
     lock = _scheduler.lock if _scheduler is not None else _lock
     with lock:

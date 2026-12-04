@@ -332,6 +332,11 @@ def page_plan():
     return FileResponse(WEB / "index.html")
 
 
+@app.get("/drive")
+def page_drive():
+    return FileResponse(WEB / "drive.html")
+
+
 @app.get("/tool")
 def page_tool():
     return FileResponse(WEB / "tool.html")
