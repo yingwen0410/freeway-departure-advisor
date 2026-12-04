@@ -261,6 +261,10 @@ def api_compare(origin: str = Query(alias='from'), dest: str = Query(alias='to')
     warning = '依往年同類日子推估，請參考 P10–P90 範圍。' if mode == 'calendar' else None
     if mode == 'forecast' and not pd.isna(last_time) and now-last_time > STALE:
         warning = f'路況資料停在 {last_time:%m/%d %H:%M}，已超過 2 小時，預測可能不準。'
+    try:
+        usage_log.write(usage_log.compare_record(rid, mode))
+    except Exception:
+        pass
     return _plain(dict(route=rid,date=str(date),mode=mode,data_time=None if pd.isna(last_time) else _iso(last_time),
                        warning=warning,rows=sorted(rows,key=lambda r:r['depart']),rail_timetable_date=used))
 
@@ -387,4 +391,5 @@ def api_health():
     """Live-data and usage-log status, readable from outside (Render logs are hard to search)."""
     from fda import download
     return dict(now=_iso(taipei_now()), fetch_enabled=os.environ.get("FDA_FETCH") in ("1", "direct"),
-                fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted())
+                fetch=dict(download.FETCH_STATUS), usage_persisted=usage_log.persisted(),
+                usage_error=usage_log.LAST_ERROR)

@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,9 @@ REPO_ID = os.environ.get("FDA_USAGE_REPO", "chao432567/fda-usage")
 LOG_FILE = f"queries-{pd.Timestamp.now(tz='Asia/Taipei'):%Y%m%d-%H%M%S}-{secrets.token_hex(2)}.jsonl"
 _lock = threading.Lock()
 _scheduler = None
+LAST_ERROR = None            # why uploads are not happening (shown by /api/health); None when fine
+_last_try = 0.0
+RETRY_S = 600
 
 
 def make_record(route_id, w0, w1, latest, avoid_night, mode, feedback) -> dict:
@@ -25,16 +29,31 @@ def make_record(route_id, w0, w1, latest, avoid_night, mode, feedback) -> dict:
 
 
 def _start_scheduler():
-    global _scheduler
-    if _scheduler is not None or not os.environ.get("HF_TOKEN"):
+    """Start the HF uploader once. A failure (bad token, no write access) is kept in LAST_ERROR and retried
+    every RETRY_S, instead of being swallowed while the log silently stays on the ephemeral disk."""
+    global _scheduler, LAST_ERROR, _last_try
+    if _scheduler is not None or not os.environ.get("HF_TOKEN") or time.time() - _last_try < RETRY_S:
         return
-    from huggingface_hub import CommitScheduler
-    _scheduler = CommitScheduler(repo_id=REPO_ID, repo_type="dataset", folder_path=LOG_DIR,
-                                 path_in_repo="data", every=10, private=True)
+    _last_try = time.time()
+    try:
+        from huggingface_hub import CommitScheduler
+        _scheduler = CommitScheduler(repo_id=REPO_ID, repo_type="dataset", folder_path=LOG_DIR,
+                                     path_in_repo="data", every=10, private=True)
+        LAST_ERROR = None
+    except Exception as e:
+        LAST_ERROR = f"{type(e).__name__}: {e}"[:300]
+        print("usage log upload disabled:", LAST_ERROR, flush=True)
+
+
+def compare_record(route_id: str, mode: str) -> dict:
+    return dict(ts=pd.Timestamp.now(tz="Asia/Taipei").strftime("%Y-%m-%d %H:%M"), route_id=route_id,
+                window_hours=24, slack_hours=None, avoid_night=False, mode=f"compare:{mode}", feedback=None)
 
 
 def persisted() -> bool:
-    return bool(os.environ.get("HF_TOKEN"))
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _start_scheduler()
+    return _scheduler is not None and LAST_ERROR is None
 
 
 def write(record: dict) -> None:
